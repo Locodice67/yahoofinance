@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 import pytest
 
 from custom_components.yahoofinance import (
-    DEFAULT_SCAN_INTERVAL,
     SymbolDefinition,
     YahooSymbolUpdateCoordinator,
 )
@@ -47,6 +46,7 @@ from custom_components.yahoofinance.const import (
     DEFAULT_CURRENCY,
     DEFAULT_CURRENCY_SYMBOL,
     DEFAULT_NUMERIC_DATA_GROUP,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL_SECONDS,
     NUMERIC_DATA_GROUPS,
 )
