@@ -39,6 +39,16 @@ def create_mock_coordinator(
     return coordinator
 
 
+@pytest.fixture(autouse=True)
+def reset_crumb_coordinator():
+    """Reset the static crumb coordinator between tests."""
+    CrumbCoordinator._instance = None
+    CrumbCoordinator._reference_count = 0
+    yield
+    CrumbCoordinator._instance = None
+    CrumbCoordinator._reference_count = 0
+
+
 @pytest.fixture
 def mock_json():
     """Return sample JSON data."""

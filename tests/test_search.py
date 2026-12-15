@@ -1,7 +1,14 @@
 """Tests for the Yahoo Finance search helpers."""
 
 import asyncio
+import sys
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
+
+try:
+    import aiohttp
+except ImportError:  # pragma: no cover - aiohttp is present in HA
+    aiohttp = None
 
 from custom_components.yahoofinance.search import (
     MARKET_ALIASES,
@@ -192,7 +199,22 @@ def test_async_search_yahoo_url_encoding_headers_and_parse() -> None:
     assert "S&P" not in url  # ampersand and spaces are URL-encoded
     headers = kwargs["headers"]
     assert "Mozilla/5.0" in headers["User-Agent"]
-    assert kwargs["timeout"] == 10.0
+    timeout = kwargs["timeout"]
+    if aiohttp is not None:
+        assert isinstance(timeout, aiohttp.ClientTimeout)
+        assert timeout.total == 10.0
+    else:
+        assert timeout == 10.0
+
+
+def test_async_search_yahoo_timeout_float_without_aiohttp() -> None:
+    """Falls back to a plain timeout when aiohttp is unavailable."""
+    session = _FakeSession({"quotes": []})
+    with patch.dict(sys.modules, {"aiohttp": None}):
+        asyncio.run(async_search_yahoo(session, "ama"))
+
+    assert len(session.calls) == 1
+    assert session.calls[0][1]["timeout"] == 10.0
 
 
 def test_async_search_yahoo_alias_and_empty_query() -> None:

@@ -36,6 +36,7 @@
         "title": "Yahoo Finance",
         "description": "Saisir les symboles à suivre et les options globales de ce portefeuille.",
         "data": {
+          "name": "Nom de l'entrée",
           "symbols": "Symboles",
           "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
           "target_currency": "Devise cible",
@@ -51,8 +52,9 @@
           "show_off_market_values": "Afficher les valeurs hors séance"
         },
         "data_description": {
+          "name": "Nom facultatif de cette entrée Yahoo Finance (défaut : Yahoo Finance).",
           "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
-          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 3600.",
+          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 21600 (6 heures).",
           "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
           "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
           "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
@@ -96,6 +98,7 @@
         "title": "Options Yahoo Finance",
         "description": "Modifier les symboles et les options globales de ce portefeuille.",
         "data": {
+          "name": "Nom de l'entrée",
           "symbols": "Symboles",
           "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
           "target_currency": "Devise cible",
@@ -111,8 +114,9 @@
           "show_off_market_values": "Afficher les valeurs hors séance"
         },
         "data_description": {
+          "name": "Nom facultatif de cette entrée Yahoo Finance (défaut : Yahoo Finance).",
           "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
-          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 3600.",
+          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 21600 (6 heures).",
           "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
           "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
           "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
