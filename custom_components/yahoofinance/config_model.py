@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import math
 from typing import Any
 
 from .const import (
@@ -86,6 +87,9 @@ def _normalize_scan_interval(value: Any, default: int | str | None = None) -> in
         except ValueError as err:
             raise ValueError(f"Invalid scan interval: {value!r}") from err
     else:
+        raise ValueError(f"Invalid scan interval: {value!r}")
+
+    if not math.isfinite(seconds):
         raise ValueError(f"Invalid scan interval: {value!r}")
 
     if seconds != int(seconds) or int(seconds) < MINIMUM_SCAN_INTERVAL_SECONDS:

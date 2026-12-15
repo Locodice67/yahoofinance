@@ -208,7 +208,7 @@ DOMAIN: Final = "yahoofinance"
 SERVICE_REFRESH: Final = "refresh_symbols"
 
 DEFAULT_SCAN_INTERVAL: Final = timedelta(hours=6)
-DEFAULT_SCAN_INTERVAL_SECONDS: Final = 3600
+DEFAULT_SCAN_INTERVAL_SECONDS: Final = int(DEFAULT_SCAN_INTERVAL.total_seconds())
 MANUAL_SCAN_INTERVAL: Final = "manual"
 MINIMUM_SCAN_INTERVAL: Final = timedelta(seconds=30)
 MINIMUM_SCAN_INTERVAL_SECONDS: Final = 30
