@@ -47,6 +47,7 @@ from .search import (
 YAML_IMPORT_UNIQUE_ID = "yaml_import"
 DEFAULT_TITLE = "Yahoo Finance"
 
+CONF_NAME = "name"
 CONF_SEARCH_QUERY = "query"
 CONF_SEARCH_SELECTION = "selection"
 CONF_SEARCH_AGAIN = "search_again"
@@ -67,6 +68,7 @@ def _initial_values(config: dict | None = None) -> dict[str, Any]:
     config = config or {}
     interval = config.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS)
     return {
+        CONF_NAME: DEFAULT_TITLE,
         CONF_SYMBOLS: format_symbols_text(config.get(CONF_SYMBOLS, [])),
         CONF_SCAN_INTERVAL: str(interval),
         CONF_TARGET_CURRENCY: config.get(CONF_TARGET_CURRENCY, ""),
@@ -80,6 +82,9 @@ def _initial_values(config: dict | None = None) -> dict[str, Any]:
 def _build_schema(values: dict[str, Any]) -> vol.Schema:
     """Build the shared symbols/options schema."""
     schema: dict[Any, Any] = {
+        vol.Optional(
+            CONF_NAME, default=values.get(CONF_NAME, DEFAULT_TITLE)
+        ): str,
         vol.Required(
             CONF_SYMBOLS, default=values.get(CONF_SYMBOLS, "")
         ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
@@ -330,9 +335,10 @@ class YahooFinanceConfigFlow(_YahooFinanceSearchFlowMixin, ConfigFlow, domain=DO
         if user_input is not None:
             normalized, errors = _validate_input(self.hass, user_input)
             if not errors and normalized is not None:
+                title = str(user_input.get(CONF_NAME) or "").strip() or DEFAULT_TITLE
                 await self.async_set_unique_id(f"user_{uuid4().hex}")
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=DEFAULT_TITLE, data=normalized)
+                return self.async_create_entry(title=title, data=normalized)
             values.update(user_input)
 
         return self.async_show_form(
@@ -380,6 +386,7 @@ class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReloa
     ) -> ConfigFlowResult:
         """Manage the integration settings and symbols."""
         values = _initial_values(merged_entry_config(self.config_entry))
+        values[CONF_NAME] = self.config_entry.title or DEFAULT_TITLE
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -389,6 +396,11 @@ class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReloa
                 exclude_entry_id=self.config_entry.entry_id,
             )
             if not errors and normalized is not None:
+                title = str(user_input.get(CONF_NAME) or "").strip() or DEFAULT_TITLE
+                if title != self.config_entry.title:
+                    self.hass.config_entries.async_update_entry(
+                        self.config_entry, title=title
+                    )
                 return self.async_create_entry(title="", data=normalized)
             values.update(user_input)
 
