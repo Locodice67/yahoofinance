@@ -1,9 +1,8 @@
 """Tests for Yahoo Finance component."""
 
-from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
@@ -43,12 +42,6 @@ from . import TEST_CRUMB
 YSUC = "custom_components.yahoofinance.YahooSymbolUpdateCoordinator"
 YCC = "custom_components.yahoofinance.CrumbCoordinator"
 YACS = "custom_components.yahoofinance.async_create_clientsession"
-
-
-@asynccontextmanager
-async def async_reload_context(entry_id):
-    """Fake async-reload context manager for config entries."""
-    yield True
 
 
 def build_mock_coordinator():
@@ -524,17 +517,13 @@ async def test_reload_service_reloads_all_entries(hass: HomeAssistant) -> None:
         patch.object(
             hass.config_entries,
             "async_reload",
-            MagicMock(side_effect=async_reload_context),
+            AsyncMock(return_value=True),
         ) as mock_reload,
     ):
         await hass.services.async_call(DOMAIN, SERVICE_RELOAD, {}, blocking=True)
         await hass.async_block_till_done()
 
-    assert mock_reload.call_count == 2
-    assert {call.args[0] for call in mock_reload.call_args_list} == {
-        "entry-1",
-        "entry-2",
-    }
+    mock_reload.assert_has_awaits([call("entry-1"), call("entry-2")])
 
 
 async def test_async_reload_entry(hass: HomeAssistant) -> None:
@@ -543,11 +532,11 @@ async def test_async_reload_entry(hass: HomeAssistant) -> None:
     with patch.object(
         hass.config_entries,
         "async_reload",
-        MagicMock(side_effect=async_reload_context),
+        AsyncMock(return_value=True),
     ) as mock_reload:
         await async_reload_entry(hass, entry)
 
-    mock_reload.assert_called_once_with("entry-1")
+    mock_reload.assert_awaited_once_with("entry-1")
 
 
 @pytest.mark.parametrize(
