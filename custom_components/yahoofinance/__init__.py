@@ -190,8 +190,7 @@ async def _async_handle_reload(hass: HomeAssistant, _call: ServiceCall) -> None:
     """Reload every Yahoo Finance config entry."""
     LOGGER.info("Processing reload")
     for entry in list(hass.config_entries.async_entries(DOMAIN)):
-        async with hass.config_entries.async_reload(entry.entry_id):
-            pass
+        await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_setup_services(hass: HomeAssistant) -> None:
@@ -383,8 +382,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload a Yahoo Finance config entry."""
-    async with hass.config_entries.async_reload(entry.entry_id):
-        pass
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 def convert_to_float(value) -> float | None:
