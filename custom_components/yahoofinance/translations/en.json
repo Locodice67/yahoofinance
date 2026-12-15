@@ -36,6 +36,7 @@
         "title": "Yahoo Finance",
         "description": "Enter the symbols to track and the global options for this portfolio.",
         "data": {
+          "name": "Entry name",
           "symbols": "Symbols",
           "scan_interval": "Refresh interval (seconds or \"manual\")",
           "target_currency": "Target currency",
@@ -51,8 +52,9 @@
           "show_off_market_values": "Show off-market values"
         },
         "data_description": {
+          "name": "Optional name for this Yahoo Finance entry (default: Yahoo Finance).",
           "symbols": "One symbol per line. Optional advanced syntax: SYMBOL;TARGET_CURRENCY;INTERVAL_SECONDS;no_unit (for example AAPL;EUR;300;true).",
-          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 3600.",
+          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 21600 (6 hours).",
           "target_currency": "Optional currency used to convert prices (for example EUR). Leave empty to keep the native currency.",
           "decimal_places": "Number of decimal places for numeric values (default: 2, -1 disables rounding).",
           "show_trending_icon": "Display a trending icon instead of the currency-based icon.",
@@ -96,6 +98,7 @@
         "title": "Yahoo Finance options",
         "description": "Edit the symbols and global options of this portfolio.",
         "data": {
+          "name": "Entry name",
           "symbols": "Symbols",
           "scan_interval": "Refresh interval (seconds or \"manual\")",
           "target_currency": "Target currency",
@@ -111,8 +114,9 @@
           "show_off_market_values": "Show off-market values"
         },
         "data_description": {
+          "name": "Optional name for this Yahoo Finance entry (default: Yahoo Finance).",
           "symbols": "One symbol per line. Optional advanced syntax: SYMBOL;TARGET_CURRENCY;INTERVAL_SECONDS;no_unit (for example AAPL;EUR;300;true).",
-          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 3600.",
+          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 21600 (6 hours).",
           "target_currency": "Optional currency used to convert prices (for example EUR). Leave empty to keep the native currency.",
           "decimal_places": "Number of decimal places for numeric values (default: 2, -1 disables rounding).",
           "show_trending_icon": "Display a trending icon instead of the currency-based icon.",
