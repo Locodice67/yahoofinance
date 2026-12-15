@@ -190,7 +190,8 @@ async def _async_handle_reload(hass: HomeAssistant, _call: ServiceCall) -> None:
     """Reload every Yahoo Finance config entry."""
     LOGGER.info("Processing reload")
     for entry in list(hass.config_entries.async_entries(DOMAIN)):
-        await hass.config_entries.async_reload(entry.entry_id)
+        async with hass.config_entries.async_reload(entry.entry_id):
+            pass
 
 
 async def async_setup_services(hass: HomeAssistant) -> None:
@@ -219,29 +220,28 @@ async def _async_import_yaml_config(
             context={"source": SOURCE_IMPORT},
             data=domain_config,
         )
+
+        if isinstance(result, dict):
+            result_type = result.get("type")
+            reason = result.get("reason")
+            if result_type == "abort":
+                if reason == "already_configured":
+                    LOGGER.debug("YAML import aborted for %s: %s", DOMAIN, reason)
+                else:
+                    LOGGER.warning("YAML import aborted for %s: %s", DOMAIN, reason)
+            elif result_type == "create_entry":
+                LOGGER.info("YAML configuration imported into a config entry")
+            else:
+                LOGGER.info(
+                    "YAML import flow completed for %s: type=%s reason=%s",
+                    DOMAIN,
+                    result_type,
+                    reason,
+                )
+        else:
+            LOGGER.info("YAML import flow completed for %s: %r", DOMAIN, result)
     except Exception:
         LOGGER.exception("YAML import failed for %s", DOMAIN)
-        raise
-
-    if isinstance(result, dict):
-        result_type = result.get("type")
-        reason = result.get("reason")
-        if result_type == "abort":
-            if reason == "already_configured":
-                LOGGER.debug("YAML import aborted for %s: %s", DOMAIN, reason)
-            else:
-                LOGGER.warning("YAML import aborted for %s: %s", DOMAIN, reason)
-        elif result_type == "create_entry":
-            LOGGER.info("YAML configuration imported into a config entry")
-        else:
-            LOGGER.info(
-                "YAML import flow completed for %s: type=%s reason=%s",
-                DOMAIN,
-                result_type,
-                reason,
-            )
-    else:
-        LOGGER.info("YAML import flow completed for %s: %r", DOMAIN, result)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -383,7 +383,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload a Yahoo Finance config entry."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    async with hass.config_entries.async_reload(entry.entry_id):
+        pass
 
 
 def convert_to_float(value) -> float | None:
