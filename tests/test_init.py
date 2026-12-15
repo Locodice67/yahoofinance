@@ -58,6 +58,14 @@ def build_mock_coordinator():
     return coordinator
 
 
+def build_mock_websession():
+    """Build a mock aiohttp session whose close() is awaitable."""
+    session = MagicMock()
+    session.closed = False
+    session.close = AsyncMock()
+    return session
+
+
 def build_entry(data, options=None, entry_id="test-entry"):
     """Build a minimal config entry stand-in."""
     return SimpleNamespace(
@@ -158,7 +166,7 @@ async def test_services_registration_is_idempotent(hass: HomeAssistant) -> None:
     with (
         patch(YSUC, side_effect=lambda *args, **kwargs: build_mock_coordinator()),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
         ),
@@ -200,7 +208,7 @@ async def test_setup_entry_normalizes_config_and_groups_coordinators(
     with (
         patch(YSUC, side_effect=build_coordinator) as mock_class,
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
         ) as mock_forward,
@@ -251,7 +259,7 @@ async def test_setup_entry_manual_scan_interval(hass: HomeAssistant) -> None:
     with (
         patch(YSUC, side_effect=lambda *args, **kwargs: build_mock_coordinator()) as mock_class,
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
         ),
@@ -274,7 +282,7 @@ async def test_setup_optionally_requests_coordinator_refresh(
     with (
         patch(YSUC, return_value=mock_instance),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
         ),
@@ -309,7 +317,7 @@ async def test_unload_entry_shuts_down_coordinators_and_releases_crumb(
     with (
         patch(YSUC, side_effect=build_coordinator),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
         ),
@@ -341,7 +349,7 @@ def test_yaml_schema_default_scan_interval_is_21600() -> None:
 async def test_crumb_reference_counting_preserves_singleton() -> None:
     """Shared crumb singleton and valid crumb survive the last release."""
     hass = MagicMock()
-    websession = MagicMock()
+    websession = build_mock_websession()
 
     first = CrumbCoordinator.acquire(hass, websession)
     first.crumb = TEST_CRUMB
@@ -372,7 +380,7 @@ async def test_crumb_error_is_converted_to_config_entry_not_ready(
     entry = build_entry(
         {CONF_SYMBOLS: ["aapl"], CONF_SCAN_INTERVAL: 3600}
     )
-    session = MagicMock()
+    session = build_mock_websession()
 
     with (
         patch(YSUC) as mock_class,
@@ -415,7 +423,7 @@ async def test_setup_entry_failure_shuts_down_created_coordinators(
     with (
         patch(YSUC, side_effect=[first, build_mock_coordinator()]),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch(YACS, MagicMock(return_value=build_mock_websession())),
         patch.object(
             hass.config_entries,
             "async_forward_entry_setups",
@@ -436,7 +444,7 @@ async def test_shared_websession_reused_and_not_closed_on_unload(
     """Entries share one HTTP session and unloading one does not close it."""
     entry1 = build_entry({CONF_SYMBOLS: ["aapl"]}, entry_id="entry-1")
     entry2 = build_entry({CONF_SYMBOLS: ["msft"]}, entry_id="entry-2")
-    session = MagicMock()
+    session = build_mock_websession()
     coordinators = []
 
     def build_coordinator(*args, **kwargs):
@@ -474,11 +482,10 @@ async def test_shared_websession_reused_and_not_closed_on_unload(
 
 def test_shared_websession_recreated_when_closed(hass: HomeAssistant) -> None:
     """A closed shared session is replaced and stored in hass.data."""
-    old_session = MagicMock()
+    old_session = build_mock_websession()
     old_session.closed = True
     hass.data.setdefault(DOMAIN, {})[HASS_DATA_WEBSESSION] = old_session
-    new_session = MagicMock()
-    new_session.closed = False
+    new_session = build_mock_websession()
 
     with patch(YACS, MagicMock(return_value=new_session)) as mock_session:
         assert _get_shared_websession(hass) is new_session
@@ -492,13 +499,9 @@ def test_shared_websession_recreated_when_closed(hass: HomeAssistant) -> None:
     assert hass.data[DOMAIN][HASS_DATA_WEBSESSION] is new_session
 
 
-async def test_shared_websession_closed_on_home_assistant_stop(
-    hass: HomeAssistant,
-) -> None:
+async def test_shared_websession_closed_on_home_assistant_stop() -> None:
     """The shared session is closed only when Home Assistant stops."""
-    session = MagicMock()
-    session.closed = False
-    session.close = AsyncMock()
+    session = build_mock_websession()
     listener = None
 
     def capture_listener(event, callback):
@@ -506,14 +509,15 @@ async def test_shared_websession_closed_on_home_assistant_stop(
         assert event == EVENT_HOMEASSISTANT_STOP
         listener = callback
 
-    with (
-        patch(YACS, MagicMock(return_value=session)),
-        patch.object(
-            hass.bus, "async_listen_once", side_effect=capture_listener
-        ),
-    ):
-        assert _get_shared_websession(hass) is session
+    fake_hass = SimpleNamespace(
+        data={}, bus=SimpleNamespace(async_listen_once=MagicMock())
+    )
+    fake_hass.bus.async_listen_once.side_effect = capture_listener
 
+    with patch(YACS, MagicMock(return_value=session)):
+        assert _get_shared_websession(fake_hass) is session
+
+    assert fake_hass.data[DOMAIN][HASS_DATA_WEBSESSION] is session
     assert listener is not None
     await listener(None)
     session.close.assert_awaited_once()
