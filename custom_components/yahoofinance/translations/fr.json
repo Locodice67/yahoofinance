@@ -6,8 +6,8 @@
         "title": "Yahoo Finance",
         "description": "Choisir comment ajouter les symboles à ce portefeuille.",
         "menu_options": {
-          "search": "Rechercher un titre ou un marché",
-          "manual": "Saisie manuelle et options"
+          "search": "Rechercher",
+          "settings": "Réglages"
         }
       },
       "search": {
@@ -22,21 +22,21 @@
       },
       "search_results": {
         "title": "Résultats de recherche",
-        "description": "Sélectionner un ou plusieurs résultats à ajouter, ou relancer une recherche.",
-        "data": {
-          "selection": "Résultats",
-          "search_again": "Rechercher à nouveau"
-        },
-        "data_description": {
-          "selection": "Sélectionner les titres, indices ou marchés à ajouter au portefeuille.",
-          "search_again": "Revenir au formulaire de recherche pour effectuer une autre recherche. Les résultats déjà sélectionnés sont conservés."
+        "description": "Sélectionner un résultat pour ajouter son symbole immédiatement."
+      },
+      "search_actions": {
+        "title": "Actions de recherche",
+        "description": "Choisir la suite à donner.",
+        "menu_options": {
+          "search_results": "Retour aux résultats",
+          "search": "Rechercher à nouveau",
+          "finish": "Terminer"
         }
       },
-      "manual": {
+      "settings": {
         "title": "Yahoo Finance",
         "description": "Saisir les symboles à suivre et les options globales de ce portefeuille.",
         "data": {
-          "name": "Nom de l'entrée",
           "symbols": "Symboles",
           "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
           "target_currency": "Devise cible",
@@ -52,10 +52,9 @@
           "show_off_market_values": "Afficher les valeurs hors séance"
         },
         "data_description": {
-          "name": "Nom facultatif de cette entrée Yahoo Finance (défaut : Yahoo Finance).",
           "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
           "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 21600 (6 heures).",
-          "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
+          "target_currency": "Devise facultative utilisée pour convertir les prix. Choisir « Aucune » pour conserver la devise d'origine.",
           "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
           "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
           "show_currency_symbol_as_unit": "Utiliser le symbole monétaire (par exemple $) comme unité au lieu du code de devise.",
@@ -90,15 +89,37 @@
         "title": "Options Yahoo Finance",
         "description": "Modifier les réglages, ou rechercher et ajouter des titres ou des marchés.",
         "menu_options": {
-          "settings": "Modifier les réglages et symboles",
-          "search": "Rechercher et ajouter des titres ou marchés"
+          "search": "Rechercher",
+          "settings": "Réglages"
+        }
+      },
+      "search": {
+        "title": "Recherche Yahoo Finance",
+        "description": "Rechercher un titre, un indice ou un marché par nom ou symbole (par exemple Ama, CAC 40 ou Japon).",
+        "data": {
+          "query": "Terme de recherche"
+        },
+        "data_description": {
+          "query": "Saisir un nom d'entreprise, un symbole, un indice ou un nom de marché. Les alias courants tels que Japon, Paris, Allemagne, USA ou Chine sont résolus automatiquement."
+        }
+      },
+      "search_results": {
+        "title": "Résultats de recherche",
+        "description": "Sélectionner un résultat pour ajouter son symbole immédiatement."
+      },
+      "search_actions": {
+        "title": "Actions de recherche",
+        "description": "Choisir la suite à donner.",
+        "menu_options": {
+          "search_results": "Retour aux résultats",
+          "search": "Rechercher à nouveau",
+          "finish": "Terminer"
         }
       },
       "settings": {
         "title": "Options Yahoo Finance",
         "description": "Modifier les symboles et les options globales de ce portefeuille.",
         "data": {
-          "name": "Nom de l'entrée",
           "symbols": "Symboles",
           "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
           "target_currency": "Devise cible",
@@ -114,10 +135,9 @@
           "show_off_market_values": "Afficher les valeurs hors séance"
         },
         "data_description": {
-          "name": "Nom facultatif de cette entrée Yahoo Finance (défaut : Yahoo Finance).",
           "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
           "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 21600 (6 heures).",
-          "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
+          "target_currency": "Devise facultative utilisée pour convertir les prix. Choisir « Aucune » pour conserver la devise d'origine.",
           "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
           "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
           "show_currency_symbol_as_unit": "Utiliser le symbole monétaire (par exemple $) comme unité au lieu du code de devise.",
@@ -128,28 +148,6 @@
           "include_fifty_two_week_values": "Ajouter les attributs de plus haut et plus bas sur 52 semaines au capteur.",
           "include_dividend_values": "Ajouter les attributs de dividendes au capteur.",
           "show_off_market_values": "Utiliser les prix d'avant- et d'après-clôture comme valeur principale du capteur lorsqu'ils sont disponibles."
-        }
-      },
-      "search": {
-        "title": "Recherche Yahoo Finance",
-        "description": "Rechercher un titre, un indice ou un marché par nom ou symbole (par exemple Ama, CAC 40 ou Japon).",
-        "data": {
-          "query": "Terme de recherche"
-        },
-        "data_description": {
-          "query": "Saisir un nom d'entreprise, un symbole, un indice ou un nom de marché. Les alias courants tels que Japon, Paris, Allemagne, USA ou Chine sont résolus automatiquement."
-        }
-      },
-      "search_results": {
-        "title": "Résultats de recherche",
-        "description": "Sélectionner un ou plusieurs résultats à ajouter, ou relancer une recherche.",
-        "data": {
-          "selection": "Résultats",
-          "search_again": "Rechercher à nouveau"
-        },
-        "data_description": {
-          "selection": "Sélectionner les titres, indices ou marchés à ajouter au portefeuille.",
-          "search_again": "Revenir au formulaire de recherche pour effectuer une autre recherche. Les résultats déjà sélectionnés sont conservés."
         }
       }
     },

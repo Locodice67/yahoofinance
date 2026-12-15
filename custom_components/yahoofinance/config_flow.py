@@ -33,6 +33,7 @@ from .const import (
     CONF_SYMBOL,
     CONF_SYMBOLS,
     CONF_TARGET_CURRENCY,
+    CURRENCY_CODES,
     DEFAULT_CONF_DECIMAL_PLACES,
     DEFAULT_SCAN_INTERVAL_SECONDS,
     DOMAIN,
@@ -47,10 +48,41 @@ from .search import (
 YAML_IMPORT_UNIQUE_ID = "yaml_import"
 DEFAULT_TITLE = "Yahoo Finance"
 
-CONF_NAME = "name"
 CONF_SEARCH_QUERY = "query"
-CONF_SEARCH_SELECTION = "selection"
-CONF_SEARCH_AGAIN = "search_again"
+
+_EXTRA_CURRENCY_CODES = (
+    "AED",
+    "BGN",
+    "CLP",
+    "COP",
+    "CZK",
+    "DKK",
+    "EGP",
+    "HUF",
+    "IDR",
+    "ISK",
+    "KWD",
+    "MYR",
+    "NOK",
+    "PKR",
+    "PLN",
+    "QAR",
+    "RON",
+    "SAR",
+    "SEK",
+    "SGD",
+    "THB",
+    "ZAR",
+)
+
+_CURRENCY_CODES = sorted(
+    {
+        code.upper()
+        for code in CURRENCY_CODES
+        if code not in ("sign", "xxx")
+    }
+    | set(_EXTRA_CURRENCY_CODES)
+)
 
 _SEARCH_EXCEPTIONS = (
     aiohttp.ClientError,
@@ -68,7 +100,6 @@ def _initial_values(config: dict | None = None) -> dict[str, Any]:
     config = config or {}
     interval = config.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS)
     return {
-        CONF_NAME: DEFAULT_TITLE,
         CONF_SYMBOLS: format_symbols_text(config.get(CONF_SYMBOLS, [])),
         CONF_SCAN_INTERVAL: str(interval),
         CONF_TARGET_CURRENCY: config.get(CONF_TARGET_CURRENCY, ""),
@@ -79,12 +110,38 @@ def _initial_values(config: dict | None = None) -> dict[str, Any]:
     }
 
 
-def _build_schema(values: dict[str, Any]) -> vol.Schema:
+def _is_french(hass: HomeAssistant) -> bool:
+    """Return whether the Home Assistant language is French."""
+    language = str(getattr(getattr(hass, "config", None), "language", "") or "")
+    return language.lower().startswith("fr")
+
+
+def _currency_options(
+    hass: HomeAssistant, current_value: Any = ""
+) -> list[dict[str, str]]:
+    """Return currency selector options including an empty choice."""
+    none_label = (
+        "Aucune (devise d'origine)"
+        if _is_french(hass)
+        else "None (keep native currency)"
+    )
+    codes = set(_CURRENCY_CODES)
+    current = str(current_value or "").strip().upper()
+    if current:
+        codes.add(current)
+
+    options = [{"value": "", "label": none_label}]
+    for code in sorted(codes):
+        symbol = CURRENCY_CODES.get(code.lower())
+        label = f"{code} — {symbol}" if symbol else code
+        options.append({"value": code, "label": label})
+    return options
+
+
+def _build_schema(hass: HomeAssistant, values: dict[str, Any]) -> vol.Schema:
     """Build the shared symbols/options schema."""
+    currency = str(values.get(CONF_TARGET_CURRENCY, "") or "").strip().upper()
     schema: dict[Any, Any] = {
-        vol.Optional(
-            CONF_NAME, default=values.get(CONF_NAME, DEFAULT_TITLE)
-        ): str,
         vol.Required(
             CONF_SYMBOLS, default=values.get(CONF_SYMBOLS, "")
         ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
@@ -95,8 +152,12 @@ def _build_schema(values: dict[str, Any]) -> vol.Schema:
             ),
         ): str,
         vol.Optional(
-            CONF_TARGET_CURRENCY, default=values.get(CONF_TARGET_CURRENCY, "")
-        ): str,
+            CONF_TARGET_CURRENCY, default=currency
+        ): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=_currency_options(hass, currency)
+            )
+        ),
         vol.Optional(
             CONF_DECIMAL_PLACES,
             default=values.get(
@@ -114,18 +175,6 @@ def _search_schema(query: str = "") -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_SEARCH_QUERY, default=query): selector.TextSelector(),
-        }
-    )
-
-
-def _search_results_schema(options: list[str]) -> vol.Schema:
-    """Build the search results multi-select form schema."""
-    return vol.Schema(
-        {
-            vol.Optional(CONF_SEARCH_SELECTION, default=[]): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=options, multiple=True)
-            ),
-            vol.Optional(CONF_SEARCH_AGAIN, default=False): selector.BooleanSelector(),
         }
     )
 
@@ -214,16 +263,51 @@ class _YahooFinanceSearchFlowMixin:
     hass: HomeAssistant
     _selected_symbols: list[str]
     _search_results: list[SearchResult]
-    _search_choices: dict[str, str]
     _last_query: str
+    _search_error: str
+    _pending_settings_errors: dict[str, str]
 
     def __init__(self) -> None:
         """Initialize search flow state."""
         super().__init__()
         self._selected_symbols = []
         self._search_results = []
-        self._search_choices = {}
         self._last_query = ""
+        self._search_error = ""
+        self._pending_settings_errors = {}
+
+    def __getattr__(self, name: str) -> Any:
+        """Expose dynamic async_step_pick_<index> handlers."""
+        prefix = "async_step_pick_"
+        if name.startswith(prefix):
+            suffix = name[len(prefix) :]
+            if suffix.isdigit():
+                index = int(suffix)
+
+                async def _pick_step(
+                    user_input: dict[str, Any] | None = None,
+                ) -> ConfigFlowResult:
+                    return await self._async_pick_result(index)
+
+                return _pick_step
+        raise AttributeError(name)
+
+    def _exclude_entry_id(self) -> str | None:
+        """Return the entry id to exclude from duplicate checks."""
+        return None
+
+    def _current_symbols(self) -> set[str]:
+        """Return symbols already configured in the edited entry."""
+        return set()
+
+    def _result_menu_label(self, result: SearchResult) -> str:
+        """Return a result label, marked when the symbol is already added."""
+        label = format_result_label(result)
+        known = {item.strip().upper() for item in self._selected_symbols}
+        known.update(self._current_symbols())
+        if result.symbol.strip().upper() in known:
+            return f"✓ {label}"
+        return label
 
     async def async_step_search(
         self, user_input: dict[str, Any] | None = None
@@ -248,12 +332,12 @@ class _YahooFinanceSearchFlowMixin:
                 else:
                     if results:
                         self._search_results = list(results)
-                        self._search_choices = {
-                            format_result_label(result): result.symbol
-                            for result in results
-                        }
+                        self._search_error = ""
                         return await self.async_step_search_results()
                     errors["base"] = "no_results"
+        elif self._search_error:
+            errors["base"] = self._search_error
+            self._search_error = ""
 
         return self.async_show_form(
             step_id="search",
@@ -264,37 +348,46 @@ class _YahooFinanceSearchFlowMixin:
     async def async_step_search_results(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle the search results selection."""
+        """Show clickable search results as a menu."""
         if not self._search_results:
             return await self.async_step_search()
 
-        if user_input is not None:
-            selection = user_input.get(CONF_SEARCH_SELECTION, [])
-            if isinstance(selection, str):
-                selection = [selection]
-            elif selection is None:
-                selection = []
-            known = {symbol.upper() for symbol in self._selected_symbols}
-            for item in selection:
-                symbol = self._search_choices.get(item, item)
-                if not isinstance(symbol, str):
-                    continue
-                symbol = symbol.strip()
-                if symbol and symbol.upper() not in known:
-                    self._selected_symbols.append(symbol)
-                    known.add(symbol.upper())
-            if bool(user_input.get(CONF_SEARCH_AGAIN, False)):
-                return await self.async_step_search()
-            return await self._async_search_completed()
-
-        return self.async_show_form(
+        return self.async_show_menu(
             step_id="search_results",
-            data_schema=_search_results_schema(list(self._search_choices)),
+            menu_options={
+                f"pick_{index}": self._result_menu_label(result)
+                for index, result in enumerate(self._search_results)
+            },
         )
 
-    async def _async_search_completed(self) -> ConfigFlowResult:
-        """Finish the search flow."""
-        raise NotImplementedError
+    async def _async_pick_result(self, index: int) -> ConfigFlowResult:
+        """Add a clicked search result and show the follow-up actions."""
+        if index < 0 or index >= len(self._search_results):
+            return await self.async_step_search_results()
+
+        result = self._search_results[index]
+        symbol = result.symbol.strip()
+        if not symbol:
+            return await self.async_step_search_results()
+
+        normalized = symbol.upper()
+        if normalized in _existing_symbols(self.hass, self._exclude_entry_id()):
+            self._search_error = "duplicate_symbol"
+            return await self.async_step_search()
+
+        known = {item.strip().upper() for item in self._selected_symbols}
+        if normalized not in known:
+            self._selected_symbols.append(symbol)
+        return await self.async_step_search_actions()
+
+    async def async_step_search_actions(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show actions after adding a symbol from search results."""
+        return self.async_show_menu(
+            step_id="search_actions",
+            menu_options=["search_results", "search", "finish"],
+        )
 
 
 class YahooFinanceConfigFlow(_YahooFinanceSearchFlowMixin, ConfigFlow, domain=DOMAIN):
@@ -314,14 +407,10 @@ class YahooFinanceConfigFlow(_YahooFinanceSearchFlowMixin, ConfigFlow, domain=DO
         """Handle the initial setup menu."""
         return self.async_show_menu(
             step_id="user",
-            menu_options=["search", "manual"],
+            menu_options=["search", "settings"],
         )
 
-    async def _async_search_completed(self) -> ConfigFlowResult:
-        """Continue to the shared symbols/options form with selected symbols."""
-        return await self.async_step_manual()
-
-    async def async_step_manual(
+    async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the shared symbols/options form and create the entry."""
@@ -335,17 +424,41 @@ class YahooFinanceConfigFlow(_YahooFinanceSearchFlowMixin, ConfigFlow, domain=DO
         if user_input is not None:
             normalized, errors = _validate_input(self.hass, user_input)
             if not errors and normalized is not None:
-                title = str(user_input.get(CONF_NAME) or "").strip() or DEFAULT_TITLE
                 await self.async_set_unique_id(f"user_{uuid4().hex}")
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=title, data=normalized)
+                return self.async_create_entry(title=DEFAULT_TITLE, data=normalized)
             values.update(user_input)
+        elif self._pending_settings_errors:
+            errors = self._pending_settings_errors
+            self._pending_settings_errors = {}
 
         return self.async_show_form(
-            step_id="manual",
-            data_schema=_build_schema(values),
+            step_id="settings",
+            data_schema=_build_schema(self.hass, values),
             errors=errors,
         )
+
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the entry from search-selected symbols and default options."""
+        candidate = {
+            CONF_SYMBOLS: format_symbols_text(
+                [{CONF_SYMBOL: symbol} for symbol in self._selected_symbols]
+            ),
+            CONF_SCAN_INTERVAL: str(DEFAULT_SCAN_INTERVAL_SECONDS),
+            CONF_TARGET_CURRENCY: "",
+            CONF_DECIMAL_PLACES: DEFAULT_CONF_DECIMAL_PLACES,
+            **{option: False for option in BOOLEAN_OPTIONS},
+        }
+        normalized, errors = _validate_input(self.hass, candidate)
+        if errors or normalized is None:
+            self._pending_settings_errors = errors or {"base": "invalid_config"}
+            return await self.async_step_settings()
+
+        await self.async_set_unique_id(f"user_{uuid4().hex}")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=DEFAULT_TITLE, data=normalized)
 
     async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
         """Import the legacy YAML configuration once."""
@@ -372,13 +485,25 @@ class YahooFinanceConfigFlow(_YahooFinanceSearchFlowMixin, ConfigFlow, domain=DO
 class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReload):
     """Edit the symbols and global options of a Yahoo Finance entry."""
 
+    def _exclude_entry_id(self) -> str | None:
+        """Exclude the edited entry from duplicate checks."""
+        return self.config_entry.entry_id
+
+    def _current_symbols(self) -> set[str]:
+        """Return symbols already configured in the edited entry."""
+        current = merged_entry_config(self.config_entry)
+        return {
+            str(item[CONF_SYMBOL]).strip().upper()
+            for item in current.get(CONF_SYMBOLS, [])
+        }
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["settings", "search"],
+            menu_options=["search", "settings"],
         )
 
     async def async_step_settings(
@@ -386,7 +511,6 @@ class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReloa
     ) -> ConfigFlowResult:
         """Manage the integration settings and symbols."""
         values = _initial_values(merged_entry_config(self.config_entry))
-        values[CONF_NAME] = self.config_entry.title or DEFAULT_TITLE
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -396,22 +520,19 @@ class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReloa
                 exclude_entry_id=self.config_entry.entry_id,
             )
             if not errors and normalized is not None:
-                title = str(user_input.get(CONF_NAME) or "").strip() or DEFAULT_TITLE
-                if title != self.config_entry.title:
-                    self.hass.config_entries.async_update_entry(
-                        self.config_entry, title=title
-                    )
                 return self.async_create_entry(title="", data=normalized)
             values.update(user_input)
 
         return self.async_show_form(
             step_id="settings",
-            data_schema=_build_schema(values),
+            data_schema=_build_schema(self.hass, values),
             errors=errors,
         )
 
-    async def _async_search_completed(self) -> ConfigFlowResult:
-        """Merge selected symbols into the existing entry options and save."""
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Merge search-selected symbols into the entry and save."""
         current = merged_entry_config(self.config_entry)
         symbols = [dict(item) for item in current.get(CONF_SYMBOLS, [])]
         known = {str(item[CONF_SYMBOL]).upper() for item in symbols}
@@ -437,28 +558,18 @@ class YahooFinanceOptionsFlow(_YahooFinanceSearchFlowMixin, OptionsFlowWithReloa
             exclude_entry_id=self.config_entry.entry_id,
         )
         if errors or normalized is None:
-            if normalized is not None:
-                valid_symbols = {
-                    str(item[CONF_SYMBOL]).upper()
-                    for item in normalized.get(CONF_SYMBOLS, [])
-                }
-            else:
-                other_symbols = _existing_symbols(
-                    self.hass, exclude_entry_id=self.config_entry.entry_id
-                )
-                valid_symbols = {
-                    str(item[CONF_SYMBOL]).upper()
-                    for item in symbols
-                    if str(item[CONF_SYMBOL]).upper() not in other_symbols
-                }
+            other_symbols = _existing_symbols(
+                self.hass, exclude_entry_id=self.config_entry.entry_id
+            )
             self._selected_symbols = [
                 symbol
                 for symbol in self._selected_symbols
-                if symbol.strip().upper() in valid_symbols
+                if symbol.strip().upper() not in other_symbols
             ]
-            return self.async_show_form(
-                step_id="search_results",
-                data_schema=_search_results_schema(list(self._search_choices)),
-                errors={"base": next(iter(errors.values()), "invalid_config")},
+            self._search_error = (
+                next(iter(errors.values()), "invalid_config")
+                if errors
+                else "invalid_config"
             )
+            return await self.async_step_search()
         return self.async_create_entry(title="", data=normalized)
