@@ -12,25 +12,26 @@ Note: ```This integration will mostly only work in US mainland. Data privacy req
 
 ## Fork français (Locodice67/yahoofinance)
 
-Ce dépôt est un fork de [iprak/yahoofinance](https://github.com/iprak/yahoofinance) (base v1.5.5) ajoutant une configuration complète par l'interface Home Assistant et une traduction française :
+Ce dépôt est un fork de [iprak/yahoofinance](https://github.com/iprak/yahoofinance) (base v1.5.5, version du fork : **1.6.1**) ajoutant une configuration complète par l'interface Home Assistant et une traduction française :
 
 - **Config flow + options flow** : ajout et modification des symboles et des réglages globaux depuis l'UI, sans éditer `configuration.yaml`.
+- **Recherche UI** : recherche d'un titre, d'un indice ou d'un marché par nom, symbole ou alias (par exemple `Ama`, `CAC 40`, `Japon`) directement dans les formulaires de configuration et d'options.
 - **Import YAML automatique et idempotent** : le bloc `yahoofinance:` existant est repris une seule fois dans une entrée `yaml_import` (les entités et `entity_id` existants sont conservés). Le YAML peut rester en place.
 - **Traduction française complète** des écrans de configuration et des erreurs (`translations/fr.json`).
 - Jusqu'à une entrée par portefeuille ; un symbole ne peut appartenir qu'à une seule entrée.
 
-### Installation
+### Installation du fork
 
-Installer via HACS en ajoutant ce dépôt comme dépôt personnalisé (catégorie Intégration), ou copier `custom_components/yahoofinance/` dans `<config>/custom_components/yahoofinance/`, puis redémarrer Home Assistant.
+Pour ce fork, utiliser uniquement cette procédure (la section « Installation (intégration upstream) » plus bas concerne l'intégration d'origine) : installer via HACS en ajoutant ce dépôt comme dépôt personnalisé (catégorie Intégration), ou copier `custom_components/yahoofinance/` dans `<config>/custom_components/yahoofinance/`, puis redémarrer Home Assistant.
 
 ### Configuration via l'interface
 
 1. Aller dans **Paramètres > Appareils et services > Ajouter une intégration** et choisir **Yahoo Finance** (ou modifier une entrée existante via **Configurer**).
 2. Saisir un symbole par ligne. Syntaxe avancée facultative : `SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit` (exemple `AAPL;EUR;300;true`).
-3. Régler les options globales : intervalle de rafraîchissement en secondes (minimum 30) ou `manual`, devise cible, décimales et attributs inclus. Les valeurs par défaut correspondent à la configuration YAML historique.
+3. Régler les options globales : nom facultatif de l'entrée (défaut `Yahoo Finance`), intervalle de rafraîchissement en secondes (minimum 30) ou `manual`, devise cible, décimales et attributs inclus. Les valeurs par défaut correspondent à la configuration YAML historique, avec un intervalle par défaut de 21600 s (6 h).
 4. Valider : l'entrée est créée ou rechargée automatiquement. Les symboles en double (dans l'entrée ou dans une autre entrée) sont refusés.
 
-## Installation
+## Installation (intégration upstream)
 
 This can be installed through [HACS](https://hacs.xyz/) or by copying all the files from `custom_components/yahoofinance/` to `<config directory>/custom_components/yahoofinance/`.
 

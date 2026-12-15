@@ -5,9 +5,9 @@
   "requirements": [],
   "dependencies": [],
   "codeowners": [
-    "@iprak"
+    "@Locodice67"
   ],
   "issue_tracker": "https://github.com/Locodice67/yahoofinance/issues",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "config_flow": true
 }
