@@ -10,6 +10,7 @@ from custom_components.yahoofinance import (
     SymbolDefinition,
     YahooSymbolUpdateCoordinator,
 )
+from custom_components.yahoofinance.config_model import normalize_config
 from custom_components.yahoofinance.const import (
     ATTR_CURRENCY_SYMBOL,
     ATTR_TRENDING,
@@ -23,7 +24,9 @@ from custom_components.yahoofinance.const import (
     CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
     CONF_SHOW_OFF_MARKET_VALUES,
     CONF_SHOW_TRENDING_ICON,
+    CONF_SYMBOL,
     CONF_SYMBOLS,
+    CONF_TARGET_CURRENCY,
     DATA_CURRENCY_SYMBOL,
     DATA_DIVIDEND_DATE,
     DATA_LONG_NAME,
@@ -44,14 +47,13 @@ from custom_components.yahoofinance.const import (
     DEFAULT_CURRENCY,
     DEFAULT_CURRENCY_SYMBOL,
     DEFAULT_NUMERIC_DATA_GROUP,
-    DOMAIN,
-    HASS_DATA_CONFIG,
-    HASS_DATA_COORDINATORS,
+    DEFAULT_SCAN_INTERVAL_SECONDS,
     NUMERIC_DATA_GROUPS,
 )
+from custom_components.yahoofinance.dataclasses import YahooFinanceEntryRuntimeData
 from custom_components.yahoofinance.sensor import (
     YahooFinanceSensor,
-    async_setup_platform,
+    async_setup_entry,
 )
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
@@ -67,7 +69,7 @@ DEFAULT_OPTIONAL_CONFIG = {
     CONF_INCLUDE_POST_VALUES: DEFAULT_CONF_INCLUDE_POST_VALUES,
     CONF_INCLUDE_PRE_VALUES: DEFAULT_CONF_INCLUDE_PRE_VALUES,
     CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES: DEFAULT_CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
-    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL_SECONDS,
     CONF_SHOW_TRENDING_ICON: DEFAULT_CONF_SHOW_TRENDING_ICON,
     CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT: DEFAULT_CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
     CONF_SHOW_OFF_MARKET_VALUES: DEFAULT_CONF_SHOW_OFF_MARKET_VALUES,
@@ -127,32 +129,48 @@ def build_mock_coordinator_for_conversion(
     )
 
 
-def install_coordinator(hass: HomeAssistant, coordinator) -> None:
-    """Install the coordinator into HASS_DATA_COORDINATORS store."""
-    hass.data[DOMAIN] = {HASS_DATA_COORDINATORS: {DEFAULT_SCAN_INTERVAL: coordinator}}
-
-
-async def test_setup_platform(hass: HomeAssistant) -> None:
-    """Test platform setup."""
+async def test_setup_entry_from_runtime_data(hass: HomeAssistant) -> None:
+    """Sensor platform setup reads entities from entry runtime data."""
 
     async_add_entities = MagicMock()
     mock_coordinator = build_mock_coordinator(hass, True, TEST_SYMBOL, 12)
-    mock_coordinators = {DEFAULT_SCAN_INTERVAL: mock_coordinator}
 
-    config = copy.deepcopy(DEFAULT_OPTIONAL_CONFIG)
-    config[CONF_SYMBOLS] = [
-        SymbolDefinition(TEST_SYMBOL, scan_interval=DEFAULT_SCAN_INTERVAL)
-    ]
-
-    hass.data = {
-        DOMAIN: {
-            HASS_DATA_COORDINATORS: mock_coordinators,
-            HASS_DATA_CONFIG: config,
+    config = normalize_config(
+        {
+            CONF_SYMBOLS: [
+                TEST_SYMBOL,
+                {CONF_SYMBOL: "MSFT", CONF_SCAN_INTERVAL: 300},
+            ],
+            CONF_SCAN_INTERVAL: 600,
+            CONF_DECIMAL_PLACES: 3,
+            CONF_SHOW_TRENDING_ICON: True,
+            CONF_TARGET_CURRENCY: "eur",
         }
-    }
+    )
+    mock_coordinator_long = build_mock_coordinator(hass, True, "MSFT", 25)
+    coordinators = {600: mock_coordinator, 300: mock_coordinator_long}
 
-    await async_setup_platform(hass, None, async_add_entities, None)
+    entry = MagicMock()
+    entry.runtime_data = YahooFinanceEntryRuntimeData(
+        config=config, coordinators=coordinators
+    )
+
+    await async_setup_entry(hass, entry, async_add_entities)
+
     assert async_add_entities.called
+    sensors = async_add_entities.call_args.args[0]
+    assert {sensor._symbol for sensor in sensors} == {TEST_SYMBOL, "MSFT"}
+
+    sensor = next(sensor for sensor in sensors if sensor._symbol == TEST_SYMBOL)
+    assert sensor.unique_id == TEST_SYMBOL
+    assert sensor.entity_id == f"sensor.yahoofinance_{TEST_SYMBOL.lower()}"
+    assert sensor.coordinator is mock_coordinator
+    assert sensor._decimal_places == 3
+    assert sensor._show_trending_icon is True
+    assert sensor._target_currency == "EUR"
+
+    msft_sensor = next(sensor for sensor in sensors if sensor._symbol == "MSFT")
+    assert msft_sensor.coordinator is mock_coordinator_long
 
 
 @pytest.mark.parametrize(
@@ -560,7 +578,6 @@ def test_conversion(hass: HomeAssistant) -> None:
 
     # Force update _previous_close to None
     mock_coordinator.data[symbol][DATA_REGULAR_MARKET_PREVIOUS_CLOSE] = None
-    install_coordinator(hass, mock_coordinator)
 
     sensor = YahooFinanceSensor(
         hass,
@@ -585,7 +602,6 @@ def test_conversion_GBp(hass: HomeAssistant) -> None:
 
     # Force update _previous_close to None
     mock_coordinator.data[symbol][DATA_REGULAR_MARKET_PREVIOUS_CLOSE] = None
-    install_coordinator(hass, mock_coordinator)
 
     sensor = YahooFinanceSensor(
         hass,
@@ -610,7 +626,6 @@ def test_conversion_requests_additional_data_from_coordinator(
 
     # Force update _previous_close to None
     mock_coordinator.data[symbol][DATA_REGULAR_MARKET_PREVIOUS_CLOSE] = None
-    install_coordinator(hass, mock_coordinator)
 
     sensor = YahooFinanceSensor(
         hass,

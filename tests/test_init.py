@@ -1,64 +1,78 @@
 """Tests for Yahoo Finance component."""
 
 from datetime import timedelta
-from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.yahoofinance import convert_to_float
+from custom_components.yahoofinance import (
+    CONFIG_SCHEMA,
+    async_reload_entry,
+    async_setup,
+    async_setup_entry,
+    async_unload_entry,
+    convert_to_float,
+)
+from custom_components.yahoofinance.config_model import merged_entry_config
 from custom_components.yahoofinance.const import (
     CONF_DECIMAL_PLACES,
-    CONF_INCLUDE_DIVIDEND_VALUES,
-    CONF_INCLUDE_FIFTY_DAY_VALUES,
-    CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES,
-    CONF_INCLUDE_POST_VALUES,
-    CONF_INCLUDE_PRE_VALUES,
-    CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
-    CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
-    CONF_SHOW_OFF_MARKET_VALUES,
+    CONF_SCAN_INTERVAL,
     CONF_SHOW_TRENDING_ICON,
     CONF_SYMBOLS,
-    DEFAULT_CONF_DECIMAL_PLACES,
-    DEFAULT_CONF_INCLUDE_DIVIDEND_VALUES,
-    DEFAULT_CONF_INCLUDE_FIFTY_DAY_VALUES,
-    DEFAULT_CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES,
-    DEFAULT_CONF_INCLUDE_POST_VALUES,
-    DEFAULT_CONF_INCLUDE_PRE_VALUES,
-    DEFAULT_CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
-    DEFAULT_CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
-    DEFAULT_CONF_SHOW_OFF_MARKET_VALUES,
-    DEFAULT_CONF_SHOW_TRENDING_ICON,
-    DEFAULT_SCAN_INTERVAL,
+    CONF_TARGET_CURRENCY,
     DOMAIN,
-    HASS_DATA_CONFIG,
-    HASS_DATA_COORDINATORS,
     MANUAL_SCAN_INTERVAL,
     MINIMUM_SCAN_INTERVAL,
     SERVICE_REFRESH,
 )
-from custom_components.yahoofinance.dataclasses import SymbolDefinition
-from homeassistant.const import CONF_SCAN_INTERVAL
+from custom_components.yahoofinance.coordinator import CrumbCoordinator
+from custom_components.yahoofinance.dataclasses import (
+    SymbolDefinition,
+    YahooFinanceEntryRuntimeData,
+)
+from homeassistant.config_entries import SOURCE_IMPORT
+from homeassistant.const import SERVICE_RELOAD
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.setup import async_setup_component
 
-from . import TEST_CRUMB, TEST_SYMBOL
+from . import TEST_CRUMB
 
-SAMPLE_CONFIG = {DOMAIN: {CONF_SYMBOLS: [TEST_SYMBOL]}}
 YSUC = "custom_components.yahoofinance.YahooSymbolUpdateCoordinator"
 YCC = "custom_components.yahoofinance.CrumbCoordinator"
-DEFAULT_OPTIONAL_CONFIG = {
-    CONF_DECIMAL_PLACES: DEFAULT_CONF_DECIMAL_PLACES,
-    CONF_INCLUDE_FIFTY_DAY_VALUES: DEFAULT_CONF_INCLUDE_FIFTY_DAY_VALUES,
-    CONF_INCLUDE_POST_VALUES: DEFAULT_CONF_INCLUDE_POST_VALUES,
-    CONF_INCLUDE_PRE_VALUES: DEFAULT_CONF_INCLUDE_PRE_VALUES,
-    CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES: DEFAULT_CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
-    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
-    CONF_SHOW_TRENDING_ICON: DEFAULT_CONF_SHOW_TRENDING_ICON,
-    CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT: DEFAULT_CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
-    CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES: DEFAULT_CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES,
-    CONF_INCLUDE_DIVIDEND_VALUES: DEFAULT_CONF_INCLUDE_DIVIDEND_VALUES,
-    CONF_SHOW_OFF_MARKET_VALUES: DEFAULT_CONF_SHOW_OFF_MARKET_VALUES,
-}
+YACS = "custom_components.yahoofinance.async_create_clientsession"
+
+
+@pytest.fixture(autouse=True)
+def reset_crumb_coordinator():
+    """Reset the static crumb coordinator between tests."""
+    CrumbCoordinator._instance = None
+    CrumbCoordinator._reference_count = 0
+    yield
+    CrumbCoordinator._instance = None
+    CrumbCoordinator._reference_count = 0
+
+
+def build_mock_coordinator():
+    """Build a mock YahooSymbolUpdateCoordinator."""
+    coordinator = MagicMock()
+    coordinator.async_refresh = AsyncMock(return_value=None)
+    coordinator.async_request_refresh = AsyncMock(return_value=None)
+    coordinator.async_shutdown = AsyncMock(return_value=None)
+    coordinator.last_update_success = False
+    coordinator.data = None
+    return coordinator
+
+
+def build_entry(data, options=None, entry_id="test-entry"):
+    """Build a minimal config entry stand-in."""
+    return SimpleNamespace(
+        entry_id=entry_id,
+        data=data,
+        options=options or {},
+        runtime_data=None,
+    )
 
 
 @pytest.mark.parametrize(
@@ -81,209 +95,437 @@ async def test_invalid_global_scan_interval(
     assert await async_setup_component(hass, DOMAIN, {DOMAIN: domain_config}) is False
 
 
-@pytest.mark.parametrize(
-    ("domain_config", "expected_partial_config"),
-    [
-        (
-            # Simple format - no scan_interval defaults to DEFAULT_SCAN_INTERVAL
-            {CONF_SYMBOLS: ["xyz"]},
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=DEFAULT_SCAN_INTERVAL)
-                ]
-            },
-        ),
-        (
-            # Expanded format - no scan_interval defaults to DEFAULT_SCAN_INTERVAL
-            {CONF_SYMBOLS: [{"symbol": "xyz"}]},
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=DEFAULT_SCAN_INTERVAL)
-                ]
-            },
-        ),
-        (
-            # Mix of Simple and expanded formats - no scan_interval defaults to DEFAULT_SCAN_INTERVAL
-            {CONF_SYMBOLS: [{"symbol": "xyz"}, "abc"]},
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=DEFAULT_SCAN_INTERVAL),
-                    SymbolDefinition("ABC", scan_interval=DEFAULT_SCAN_INTERVAL),
-                ]
-            },
-        ),
-        (
-            # Simple format - Duplicate removed, scan_interval defaults to DEFAULT_SCAN_INTERVAL
-            {CONF_SYMBOLS: ["xyz", "xyz"]},
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=DEFAULT_SCAN_INTERVAL)
-                ]
-            },
-        ),
-        (
-            # Mixed formats - duplicate removed, scan_interval defaults to DEFAULT_SCAN_INTERVAL
-            {CONF_SYMBOLS: [{"symbol": "xyz"}, "xyz"]},
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=DEFAULT_SCAN_INTERVAL)
-                ]
-            },
-        ),
-        (
-            # Simple format - custom global scan interval
-            {
-                CONF_SYMBOLS: ["xyz"],
-                CONF_SCAN_INTERVAL: 3600,
-                CONF_DECIMAL_PLACES: 3,
-            },
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=timedelta(seconds=3600))
-                ],
-                CONF_SCAN_INTERVAL: timedelta(hours=1),
-                CONF_DECIMAL_PLACES: 3,
-            },
-        ),
-        (
-            # Expanded format - custom global scan interval
-            {
-                CONF_SYMBOLS: [{"symbol": "xyz"}],
-                CONF_SCAN_INTERVAL: 3600,
-                CONF_DECIMAL_PLACES: 3,
-            },
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=timedelta(seconds=3600))
-                ],
-                CONF_SCAN_INTERVAL: timedelta(hours=1),
-                CONF_DECIMAL_PLACES: 3,
-            },
-        ),
-        (
-            # Simple format - MANUAL_SCAN_INTERVAL global scan interval
-            {
-                CONF_SYMBOLS: ["xyz"],
-                CONF_SCAN_INTERVAL: MANUAL_SCAN_INTERVAL,
-            },
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=MANUAL_SCAN_INTERVAL)
-                ],
-                CONF_SCAN_INTERVAL: MANUAL_SCAN_INTERVAL,
-            },
-        ),
-        (
-            # Expanded format - MANUAL_SCAN_INTERVAL global scan interval
-            {
-                CONF_SYMBOLS: [{"symbol": "xyz"}],
-                CONF_SCAN_INTERVAL: MANUAL_SCAN_INTERVAL,
-            },
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=MANUAL_SCAN_INTERVAL)
-                ],
-                CONF_SCAN_INTERVAL: MANUAL_SCAN_INTERVAL,
-            },
-        ),
-        (
-            # Expanded format - override None scan interval
-            {
-                CONF_SYMBOLS: [
-                    {"symbol": "xyz", "scan_interval": MANUAL_SCAN_INTERVAL}
-                ],
-                CONF_SCAN_INTERVAL: 3600,
-            },
-            {
-                CONF_SYMBOLS: [
-                    SymbolDefinition("XYZ", scan_interval=MANUAL_SCAN_INTERVAL)
-                ],
-                CONF_SCAN_INTERVAL: timedelta(hours=1),
-            },
-        ),
-    ],
-)
-async def test_scan_interval(
+async def test_setup_registers_services_without_yaml_import(
     hass: HomeAssistant,
-    domain_config,
-    expected_partial_config,
-    enable_custom_integrations: None,
 ) -> None:
-    """Component setup refreshed data coordinator and loads the platform."""
-
-    mock_instance = MagicMock()
-    type(mock_instance).async_refresh = AsyncMock(return_value=None)
-    type(mock_instance).async_request_refresh = AsyncMock(return_value=None)
-    type(mock_instance).data = PropertyMock(return_value=None)
-    type(mock_instance).last_update_success = PropertyMock(return_value=False)
-
-    with (
-        patch(YSUC, return_value=mock_instance),
-        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-    ):
-        config = {DOMAIN: domain_config}
-
-        assert await async_setup_component(hass, DOMAIN, config) is True
+    """Services are registered and no import flow is scheduled without YAML."""
+    with patch.object(
+        hass.config_entries.flow, "async_init", AsyncMock()
+    ) as mock_flow:
+        assert await async_setup(hass, {}) is True
         await hass.async_block_till_done()
 
-        assert DOMAIN in hass.data
+    assert hass.services.has_service(DOMAIN, SERVICE_REFRESH)
+    assert hass.services.has_service(DOMAIN, SERVICE_RELOAD)
+    assert mock_flow.call_count == 0
 
-        expected_config = DEFAULT_OPTIONAL_CONFIG.copy()
-        expected_config.update(expected_partial_config)
 
-        assert expected_config == hass.data[DOMAIN][HASS_DATA_CONFIG]
+async def test_setup_triggers_yaml_import_flow(hass: HomeAssistant) -> None:
+    """YAML configuration schedules the import flow with the domain data."""
+    import_data = {CONF_SYMBOLS: ["xyz"], CONF_SCAN_INTERVAL: 3600}
+    with patch.object(
+        hass.config_entries.flow,
+        "async_init",
+        AsyncMock(return_value={"type": "create_entry"}),
+    ) as mock_flow:
+        assert await async_setup(hass, {DOMAIN: import_data}) is True
+        await hass.async_block_till_done()
+
+    mock_flow.assert_awaited_once_with(
+        DOMAIN,
+        context={"source": SOURCE_IMPORT},
+        data=import_data,
+    )
+    assert hass.services.has_service(DOMAIN, SERVICE_REFRESH)
+    assert hass.services.has_service(DOMAIN, SERVICE_RELOAD)
+
+
+async def test_services_registration_is_idempotent(hass: HomeAssistant) -> None:
+    """Repeated setup or setup entry does not duplicate service handlers."""
+    assert await async_setup(hass, {}) is True
+    with patch.object(
+        hass.config_entries.flow, "async_init", AsyncMock()
+    ) as mock_flow:
+        assert await async_setup(hass, {DOMAIN: {CONF_SYMBOLS: ["xyz"]}}) is True
+        await hass.async_block_till_done()
+    assert mock_flow.call_count == 1
+
+    entry = build_entry({CONF_SYMBOLS: ["xyz"]})
+    with (
+        patch(YSUC, side_effect=lambda *args, **kwargs: build_mock_coordinator()),
+        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
+        ),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+        await hass.async_block_till_done()
+
+    assert hass.services.has_service(DOMAIN, SERVICE_REFRESH)
+    assert hass.services.has_service(DOMAIN, SERVICE_RELOAD)
+
+
+async def test_setup_entry_normalizes_config_and_groups_coordinators(
+    hass: HomeAssistant,
+) -> None:
+    """Setup entry normalizes config and creates one coordinator per interval."""
+    entry = build_entry(
+        {
+            CONF_SYMBOLS: [
+                "aapl",
+                {"symbol": "msft", CONF_SCAN_INTERVAL: 300},
+                {"symbol": "tsla", CONF_TARGET_CURRENCY: "eur", "no_unit": True},
+            ],
+            CONF_SCAN_INTERVAL: 600,
+            CONF_SHOW_TRENDING_ICON: False,
+        },
+        options={
+            CONF_SCAN_INTERVAL: 600,
+            CONF_DECIMAL_PLACES: 3,
+            CONF_SHOW_TRENDING_ICON: True,
+        },
+    )
+    coordinators = []
+
+    def build_coordinator(*args, **kwargs):
+        coordinator = build_mock_coordinator()
+        coordinators.append(coordinator)
+        return coordinator
+
+    with (
+        patch(YSUC, side_effect=build_coordinator) as mock_class,
+        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
+        ) as mock_forward,
+    ):
+        assert await async_setup_entry(hass, entry) is True
+        await hass.async_block_till_done()
+
+    assert entry.runtime_data.config == merged_entry_config(entry)
+    config = entry.runtime_data.config
+    assert config[CONF_DECIMAL_PLACES] == 3
+    assert config[CONF_SHOW_TRENDING_ICON] is True
+    assert config[CONF_TARGET_CURRENCY] == ""
+    assert config[CONF_SYMBOLS][0] == {"symbol": "AAPL"}
+    assert config[CONF_SYMBOLS][1] == {"symbol": "MSFT", CONF_SCAN_INTERVAL: 300}
+    assert config[CONF_SYMBOLS][2] == {
+        "symbol": "TSLA",
+        CONF_TARGET_CURRENCY: "EUR",
+        "no_unit": True,
+    }
+
+    assert set(entry.runtime_data.coordinators) == {600, 300}
+    assert mock_class.call_count == 2
+    calls_by_interval = {}
+    for call in mock_class.call_args_list:
+        symbols, _hass, update_interval, crumb, _session = call.args
+        calls_by_interval[update_interval] = symbols
+        assert crumb is not None
+    assert calls_by_interval[timedelta(seconds=600)] == ["AAPL", "TSLA"]
+    assert calls_by_interval[timedelta(seconds=300)] == ["MSFT"]
+
+    for coordinator in coordinators:
+        assert coordinator.async_refresh.await_count == 1
+        assert coordinator.async_request_refresh.await_count == 1
+
+    mock_forward.assert_awaited_once_with(entry, ["sensor"])
+
+
+async def test_setup_entry_manual_scan_interval(hass: HomeAssistant) -> None:
+    """Manual symbol override resolves to a None coordinator key."""
+    entry = build_entry(
+        {
+            CONF_SYMBOLS: [
+                {"symbol": "aapl", CONF_SCAN_INTERVAL: MANUAL_SCAN_INTERVAL}
+            ],
+            CONF_SCAN_INTERVAL: 3600,
+        }
+    )
+    with (
+        patch(YSUC, side_effect=lambda *args, **kwargs: build_mock_coordinator()) as mock_class,
+        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
+        ),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+        await hass.async_block_till_done()
+
+    assert list(entry.runtime_data.coordinators) == [None]
+    _symbols, _hass, update_interval, _crumb, _session = mock_class.call_args.args
+    assert update_interval == MANUAL_SCAN_INTERVAL
 
 
 async def test_setup_optionally_requests_coordinator_refresh(
-    hass: HomeAssistant, enable_custom_integrations: None
+    hass: HomeAssistant,
 ) -> None:
-    """Component setup requests data coordinator refresh if it failed to load data."""
-
-    mock_instance = MagicMock()
-    type(mock_instance).async_refresh = AsyncMock(return_value=None)
-    type(mock_instance).async_request_refresh = AsyncMock(return_value=None)
-    type(mock_instance).data = PropertyMock(return_value=None)
-    type(mock_instance).last_update_success = PropertyMock(return_value=False)
+    """Setup requests another refresh when the initial refresh failed."""
+    entry = build_entry({CONF_SYMBOLS: ["xyz"]})
+    mock_instance = build_mock_coordinator()
 
     with (
         patch(YSUC, return_value=mock_instance),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
+        ),
     ):
-        assert await async_setup_component(hass, DOMAIN, SAMPLE_CONFIG) is True
+        assert await async_setup_entry(hass, entry) is True
         await hass.async_block_till_done()
 
-        assert mock_instance.async_refresh.call_count == 1
-        assert mock_instance.async_request_refresh.call_count == 1
+    assert mock_instance.async_refresh.await_count == 1
+    assert mock_instance.async_request_refresh.await_count == 1
 
 
-async def test_refresh_symbols_service(
+async def test_unload_entry_shuts_down_coordinators_and_releases_crumb(
     hass: HomeAssistant,
-    enable_custom_integrations: None,
 ) -> None:
-    """Test refresh_symbols service callback."""
+    """Unload stops entry coordinators and releases the shared crumb."""
+    entry = build_entry(
+        {
+            CONF_SYMBOLS: [
+                "aapl",
+                {"symbol": "msft", CONF_SCAN_INTERVAL: 300},
+            ],
+            CONF_SCAN_INTERVAL: 600,
+        }
+    )
+    coordinators = []
+
+    def build_coordinator(*args, **kwargs):
+        coordinator = build_mock_coordinator()
+        coordinators.append(coordinator)
+        return coordinator
 
     with (
+        patch(YSUC, side_effect=build_coordinator),
         patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
-        patch(
-            f"{YSUC}._async_update_data", AsyncMock(return_value=None)
-        ) as mock_async_request_refresh,
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", AsyncMock(return_value=True)
+        ),
     ):
-        assert await async_setup_component(hass, DOMAIN, SAMPLE_CONFIG) is True
+        assert await async_setup_entry(hass, entry) is True
         await hass.async_block_till_done()
-        assert mock_async_request_refresh.call_count == 1
 
-        await hass.services.async_call(
-            DOMAIN,
-            SERVICE_REFRESH,
-            {},
-            blocking=True,
-        )
+    assert CrumbCoordinator._reference_count == 1
+
+    with patch.object(
+        hass.config_entries, "async_unload_platforms", AsyncMock(return_value=True)
+    ) as mock_unload:
+        assert await async_unload_entry(hass, entry) is True
         await hass.async_block_till_done()
-        assert mock_async_request_refresh.call_count == 2
 
-        coordinators = hass.data[DOMAIN][HASS_DATA_COORDINATORS]
-        coord = list(coordinators.values())[0]
-        await coord.async_shutdown()
+    mock_unload.assert_awaited_once_with(entry, ["sensor"])
+    for coordinator in coordinators:
+        assert coordinator.async_shutdown.await_count == 1
+    assert entry.runtime_data is None
+    assert CrumbCoordinator._reference_count == 0
+
+
+def test_yaml_schema_default_scan_interval_is_3600() -> None:
+    """YAML schema defaults scan_interval to 3600 seconds."""
+    validated = CONFIG_SCHEMA({DOMAIN: {CONF_SYMBOLS: ["xyz"]}})
+    assert validated[DOMAIN][CONF_SCAN_INTERVAL] == timedelta(seconds=3600)
+
+
+async def test_crumb_reference_counting_preserves_singleton() -> None:
+    """Shared crumb singleton and valid crumb survive the last release."""
+    hass = MagicMock()
+    websession = MagicMock()
+
+    first = CrumbCoordinator.acquire(hass, websession)
+    first.crumb = TEST_CRUMB
+    second = CrumbCoordinator.acquire(hass, websession)
+    assert first is second
+    assert CrumbCoordinator._reference_count == 2
+
+    CrumbCoordinator.release()
+    assert CrumbCoordinator._reference_count == 1
+    assert CrumbCoordinator._instance is first
+
+    CrumbCoordinator.release()
+    assert CrumbCoordinator._reference_count == 0
+    assert CrumbCoordinator._instance is first
+    assert first.crumb == TEST_CRUMB
+
+    with patch.object(
+        first, "initial_navigation", AsyncMock()
+    ) as mock_initial_navigation:
+        assert await first.try_get_crumb_cookies() == TEST_CRUMB
+    mock_initial_navigation.assert_not_awaited()
+
+
+async def test_crumb_error_is_converted_to_config_entry_not_ready(
+    hass: HomeAssistant,
+) -> None:
+    """Crumb retrieval errors raise ConfigEntryNotReady and release resources."""
+    entry = build_entry(
+        {CONF_SYMBOLS: ["aapl"], CONF_SCAN_INTERVAL: 3600}
+    )
+    session = MagicMock()
+
+    with (
+        patch(YSUC) as mock_class,
+        patch(
+            f"{YCC}.try_get_crumb_cookies",
+            AsyncMock(side_effect=TimeoutError("timeout")),
+        ),
+        patch(YACS, MagicMock(return_value=session)),
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(return_value=True),
+        ),
+    ):
+        with pytest.raises(ConfigEntryNotReady):
+            await async_setup_entry(hass, entry)
+
+    assert mock_class.call_count == 0
+    assert entry.runtime_data is None
+    assert CrumbCoordinator._reference_count == 0
+    session.close.assert_not_called()
+
+
+async def test_setup_entry_failure_shuts_down_created_coordinators(
+    hass: HomeAssistant,
+) -> None:
+    """A setup failure shuts down coordinators already created."""
+    entry = build_entry(
+        {
+            CONF_SYMBOLS: [
+                "aapl",
+                {"symbol": "msft", CONF_SCAN_INTERVAL: 300},
+            ],
+            CONF_SCAN_INTERVAL: 600,
+        }
+    )
+    first = build_mock_coordinator()
+    first.async_refresh = AsyncMock(side_effect=RuntimeError("boom"))
+
+    with (
+        patch(YSUC, side_effect=[first, build_mock_coordinator()]),
+        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=MagicMock())),
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(return_value=True),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="boom"):
+            await async_setup_entry(hass, entry)
+
+    assert first.async_shutdown.await_count == 1
+    assert entry.runtime_data is None
+    assert CrumbCoordinator._reference_count == 0
+
+
+async def test_shared_websession_reused_and_not_closed_on_unload(
+    hass: HomeAssistant,
+) -> None:
+    """Entries share one HTTP session and unloading one does not close it."""
+    entry1 = build_entry({CONF_SYMBOLS: ["aapl"]}, entry_id="entry-1")
+    entry2 = build_entry({CONF_SYMBOLS: ["msft"]}, entry_id="entry-2")
+    session = MagicMock()
+    coordinators = []
+
+    def build_coordinator(*args, **kwargs):
+        coordinator = build_mock_coordinator()
+        coordinator.websession = args[4]
+        coordinators.append(coordinator)
+        return coordinator
+
+    with (
+        patch(YSUC, side_effect=build_coordinator),
+        patch(f"{YCC}.try_get_crumb_cookies", AsyncMock(return_value=TEST_CRUMB)),
+        patch(YACS, MagicMock(return_value=session)) as mock_session,
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(return_value=True),
+        ),
+    ):
+        assert await async_setup_entry(hass, entry1) is True
+        assert await async_setup_entry(hass, entry2) is True
+
+    assert mock_session.call_count == 1
+    assert all(coordinator.websession is session for coordinator in coordinators)
+    assert CrumbCoordinator._reference_count == 2
+
+    with patch.object(
+        hass.config_entries, "async_unload_platforms", AsyncMock(return_value=True)
+    ):
+        assert await async_unload_entry(hass, entry1) is True
+
+    assert CrumbCoordinator._reference_count == 1
+    session.close.assert_not_called()
+    assert entry2.runtime_data is not None
+
+
+async def test_refresh_symbols_service_refreshes_all_entries(
+    hass: HomeAssistant,
+) -> None:
+    """refresh_symbols refreshes every coordinator of every loaded entry."""
+    coord1 = build_mock_coordinator()
+    coord2 = build_mock_coordinator()
+    coord3 = build_mock_coordinator()
+    entry1 = SimpleNamespace(
+        entry_id="entry-1",
+        runtime_data=YahooFinanceEntryRuntimeData(
+            config={}, coordinators={3600: coord1}
+        ),
+    )
+    entry2 = SimpleNamespace(
+        entry_id="entry-2",
+        runtime_data=YahooFinanceEntryRuntimeData(
+            config={}, coordinators={300: coord2, None: coord3}
+        ),
+    )
+    unloaded_entry = SimpleNamespace(entry_id="entry-3", runtime_data=None)
+
+    assert await async_setup(hass, {}) is True
+    with patch.object(
+        hass.config_entries,
+        "async_entries",
+        return_value=[entry1, entry2, unloaded_entry],
+    ):
+        await hass.services.async_call(DOMAIN, SERVICE_REFRESH, {}, blocking=True)
+        await hass.async_block_till_done()
+
+    assert coord1.async_refresh.await_count == 1
+    assert coord2.async_refresh.await_count == 1
+    assert coord3.async_refresh.await_count == 1
+
+
+async def test_reload_service_reloads_all_entries(hass: HomeAssistant) -> None:
+    """reload reloads every Yahoo Finance config entry."""
+    entry1 = SimpleNamespace(entry_id="entry-1")
+    entry2 = SimpleNamespace(entry_id="entry-2")
+
+    assert await async_setup(hass, {}) is True
+    with (
+        patch.object(
+            hass.config_entries, "async_entries", return_value=[entry1, entry2]
+        ),
+        patch.object(
+            hass.config_entries, "async_reload", AsyncMock(return_value=True)
+        ) as mock_reload,
+    ):
+        await hass.services.async_call(DOMAIN, SERVICE_RELOAD, {}, blocking=True)
+        await hass.async_block_till_done()
+
+    assert mock_reload.await_count == 2
+    assert {call.args[0] for call in mock_reload.await_args_list} == {
+        "entry-1",
+        "entry-2",
+    }
+
+
+async def test_async_reload_entry(hass: HomeAssistant) -> None:
+    """async_reload_entry delegates to the config entries manager."""
+    entry = SimpleNamespace(entry_id="entry-1")
+    with patch.object(
+        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+    ) as mock_reload:
+        await async_reload_entry(hass, entry)
+
+    mock_reload.assert_awaited_once_with("entry-1")
 
 
 @pytest.mark.parametrize(

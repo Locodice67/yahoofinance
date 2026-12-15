@@ -1,0 +1,98 @@
+{
+  "title": "Yahoo Finance",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yahoo Finance",
+        "description": "Enter the symbols to track and the global options for this portfolio.",
+        "data": {
+          "symbols": "Symbols",
+          "scan_interval": "Refresh interval (seconds or \"manual\")",
+          "target_currency": "Target currency",
+          "decimal_places": "Decimal places",
+          "show_trending_icon": "Show trending icon",
+          "show_currency_symbol_as_unit": "Show currency symbol as unit",
+          "include_fifty_day_values": "Include 50-day values",
+          "include_post_values": "Include post-market values",
+          "include_pre_values": "Include pre-market values",
+          "include_two_hundred_day_values": "Include 200-day values",
+          "include_fifty_two_week_values": "Include 52-week values",
+          "include_dividend_values": "Include dividend values",
+          "show_off_market_values": "Show off-market values"
+        },
+        "data_description": {
+          "symbols": "One symbol per line. Optional advanced syntax: SYMBOL;TARGET_CURRENCY;INTERVAL_SECONDS;no_unit (for example AAPL;EUR;300;true).",
+          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 3600.",
+          "target_currency": "Optional currency used to convert prices (for example EUR). Leave empty to keep the native currency.",
+          "decimal_places": "Number of decimal places for numeric values (default: 2, -1 disables rounding).",
+          "show_trending_icon": "Display a trending icon instead of the currency-based icon.",
+          "show_currency_symbol_as_unit": "Use the currency symbol (for example $) as the unit instead of the currency code.",
+          "include_fifty_day_values": "Add 50-day average attributes to the sensor.",
+          "include_post_values": "Add post-market attributes to the sensor.",
+          "include_pre_values": "Add pre-market attributes to the sensor.",
+          "include_two_hundred_day_values": "Add 200-day average attributes to the sensor.",
+          "include_fifty_two_week_values": "Add 52-week high and low attributes to the sensor.",
+          "include_dividend_values": "Add dividend attributes to the sensor.",
+          "show_off_market_values": "Use pre- and post-market prices as the main sensor value when available."
+        }
+      }
+    },
+    "error": {
+      "duplicate_symbol": "A symbol is duplicated in this entry or is already configured in another Yahoo Finance entry.",
+      "invalid_scan_interval": "The refresh interval must be \"manual\" or a number of seconds greater than or equal to 30.",
+      "invalid_symbols": "Enter at least one valid symbol, one per line.",
+      "invalid_decimal_places": "The number of decimal places must be an integer greater than or equal to -1.",
+      "invalid_config": "The configuration is invalid. Check the values and try again."
+    },
+    "abort": {
+      "already_configured": "The YAML configuration has already been imported.",
+      "duplicate_symbol": "A YAML symbol is already configured in another Yahoo Finance entry.",
+      "invalid_config": "The YAML configuration is invalid and could not be imported."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Yahoo Finance options",
+        "description": "Edit the symbols and global options of this portfolio.",
+        "data": {
+          "symbols": "Symbols",
+          "scan_interval": "Refresh interval (seconds or \"manual\")",
+          "target_currency": "Target currency",
+          "decimal_places": "Decimal places",
+          "show_trending_icon": "Show trending icon",
+          "show_currency_symbol_as_unit": "Show currency symbol as unit",
+          "include_fifty_day_values": "Include 50-day values",
+          "include_post_values": "Include post-market values",
+          "include_pre_values": "Include pre-market values",
+          "include_two_hundred_day_values": "Include 200-day values",
+          "include_fifty_two_week_values": "Include 52-week values",
+          "include_dividend_values": "Include dividend values",
+          "show_off_market_values": "Show off-market values"
+        },
+        "data_description": {
+          "symbols": "One symbol per line. Optional advanced syntax: SYMBOL;TARGET_CURRENCY;INTERVAL_SECONDS;no_unit (for example AAPL;EUR;300;true).",
+          "scan_interval": "Refresh interval in seconds (at least 30) or \"manual\" to disable automatic refresh. Default: 3600.",
+          "target_currency": "Optional currency used to convert prices (for example EUR). Leave empty to keep the native currency.",
+          "decimal_places": "Number of decimal places for numeric values (default: 2, -1 disables rounding).",
+          "show_trending_icon": "Display a trending icon instead of the currency-based icon.",
+          "show_currency_symbol_as_unit": "Use the currency symbol (for example $) as the unit instead of the currency code.",
+          "include_fifty_day_values": "Add 50-day average attributes to the sensor.",
+          "include_post_values": "Add post-market attributes to the sensor.",
+          "include_pre_values": "Add pre-market attributes to the sensor.",
+          "include_two_hundred_day_values": "Add 200-day average attributes to the sensor.",
+          "include_fifty_two_week_values": "Add 52-week high and low attributes to the sensor.",
+          "include_dividend_values": "Add dividend attributes to the sensor.",
+          "show_off_market_values": "Use pre- and post-market prices as the main sensor value when available."
+        }
+      }
+    },
+    "error": {
+      "duplicate_symbol": "A symbol is duplicated in this entry or is already configured in another Yahoo Finance entry.",
+      "invalid_scan_interval": "The refresh interval must be \"manual\" or a number of seconds greater than or equal to 30.",
+      "invalid_symbols": "Enter at least one valid symbol, one per line.",
+      "invalid_decimal_places": "The number of decimal places must be an integer greater than or equal to -1.",
+      "invalid_config": "The configuration is invalid. Check the values and try again."
+    }
+  }
+}

@@ -1,12 +1,13 @@
 {
   "domain": "yahoofinance",
   "name": "Yahoo Finance",
-  "documentation": "https://github.com/iprak/yahoofinance",
+  "documentation": "https://github.com/Locodice67/yahoofinance",
   "requirements": [],
   "dependencies": [],
   "codeowners": [
     "@iprak"
   ],
-  "issue_tracker": "https://github.com/iprak/yahoofinance/issues",
-  "version": "1.5.5"
+  "issue_tracker": "https://github.com/Locodice67/yahoofinance/issues",
+  "version": "1.6.0",
+  "config_flow": true
 }

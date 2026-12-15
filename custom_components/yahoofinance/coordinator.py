@@ -10,7 +10,7 @@ from datetime import timedelta
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 import re
-from typing import Any, Final
+from typing import Any, Callable, Final
 
 import aiohttp
 
@@ -51,6 +51,9 @@ class CrumbCoordinator:
     _instance = None
     """Static instance of CrumbCoordinator."""
 
+    _reference_count = 0
+    """Number of config entries currently using the shared instance."""
+
     preferred_user_agent = ""
     """The preferred (last successeful) user agent."""
 
@@ -74,9 +77,32 @@ class CrumbCoordinator:
         hass: HomeAssistant, websession: aiohttp.ClientSession
     ) -> CrumbCoordinator:
         """Get the singleton static CrumbCoordinator instance."""
-        if CrumbCoordinator._instance is None:
-            CrumbCoordinator._instance = CrumbCoordinator(hass, websession)
-        return CrumbCoordinator._instance
+        instance = CrumbCoordinator._instance
+        if instance is None or instance._hass is not hass:
+            instance = CrumbCoordinator(hass, websession)
+            CrumbCoordinator._instance = instance
+            CrumbCoordinator._reference_count = 0
+        return instance
+
+    @classmethod
+    def acquire(
+        cls, hass: HomeAssistant, websession: aiohttp.ClientSession
+    ) -> CrumbCoordinator:
+        """Get the shared crumb coordinator and add a consumer reference."""
+        coordinator = cls.get_static_instance(hass, websession)
+        cls._reference_count += 1
+        return coordinator
+
+    @classmethod
+    def release(cls) -> None:
+        """Release a consumer reference without dropping valid crumb state."""
+        if cls._reference_count > 0:
+            cls._reference_count -= 1
+
+    @property
+    def reference_count(self) -> int:
+        """Return the number of active consumers."""
+        return CrumbCoordinator._reference_count
 
     def reset(self) -> None:
         """Reset crumb and cookies."""
@@ -84,6 +110,10 @@ class CrumbCoordinator:
 
     async def try_get_crumb_cookies(self) -> str | None:
         """Try to get crumb and cookies for data requests."""
+
+        if self.crumb:
+            LOGGER.debug("Reusing existing crumb")
+            return self.crumb
 
         consent_data = await self.initial_navigation(INITIAL_URL)
         if consent_data is None:  # Consent check failed
@@ -222,36 +252,46 @@ class CrumbCoordinator:
         for user_agent in USER_AGENTS_FOR_XHR:
             headers = {**XHR_REQUEST_HEADERS, "user-agent": user_agent}
 
-            async with self._websession.get(
-                GET_CRUMB_URL, headers=headers, timeout=timeout, cookies=self.cookies
-            ) as response:
-                last_status = response.status
+            try:
+                async with self._websession.get(
+                    GET_CRUMB_URL,
+                    headers=headers,
+                    timeout=timeout,
+                    cookies=self.cookies,
+                ) as response:
+                    last_status = response.status
 
-                if last_status == HTTPStatus.OK:
-                    self.preferred_user_agent = user_agent
+                    if last_status == HTTPStatus.OK:
+                        self.preferred_user_agent = user_agent
 
-                    self.crumb = await response.text()
-                    if not self.crumb:
-                        LOGGER.error("No crumb reported")
+                        self.crumb = await response.text()
+                        if not self.crumb:
+                            LOGGER.error("No crumb reported")
 
-                    LOGGER.info("Crumb page reported %s", self.crumb)
-                    self._crumb_retry_count = 0
-                    return self.crumb
+                        LOGGER.info("Crumb page reported %s", self.crumb)
+                        self._crumb_retry_count = 0
+                        return self.crumb
 
-                # Try next user-agent for 429, stop trying for any other failures
-                if last_status == 429:
-                    LOGGER.info(
-                        "Crumb request responded with status 429 for '%s', re-trying with different agent",
-                        user_agent,
-                    )
-                else:
-                    LOGGER.error(
-                        "Crumb request responded with status=%d, reason=%s",
-                        last_status,
-                        response.reason,
-                    )
+                    # Try next user-agent for 429, stop trying for any other failures
+                    if last_status == 429:
+                        LOGGER.info(
+                            "Crumb request responded with status 429 for '%s', re-trying with different agent",
+                            user_agent,
+                        )
+                    else:
+                        LOGGER.error(
+                            "Crumb request responded with status=%d, reason=%s",
+                            last_status,
+                            response.reason,
+                        )
 
-                    break
+                        break
+            except TimeoutError as ex:
+                LOGGER.error("Timed out accessing crumb page. %s", ex)
+                break
+            except aiohttp.ClientError as ex:
+                LOGGER.error("Error accessing crumb page. %s", ex)
+                break
 
         self._crumb_retry_count = self._crumb_retry_count + 1
 
@@ -387,6 +427,7 @@ class YahooSymbolUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.websession = webSession
         self._cc = cc
         self.failed_count = 0
+        self._refresh_later_unsubs: list[Callable[[], None]] = []
 
         if isinstance(update_interval, str) and update_interval == MANUAL_SCAN_INTERVAL:
             update_interval = None
@@ -402,9 +443,13 @@ class YahooSymbolUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return symbols tracked by the coordinator."""
         return self._symbols
 
-    async def _async_request_refresh_later(self, _now):
-        """Request async_request_refresh."""
-        await self.async_request_refresh()
+    async def async_shutdown(self) -> None:
+        """Cancel pending delayed refreshes and shut down the coordinator."""
+        for unsub in self._refresh_later_unsubs:
+            if callable(unsub):
+                unsub()
+        self._refresh_later_unsubs.clear()
+        await super().async_shutdown()
 
     def add_symbol(self, symbol: str) -> bool:
         """Add symbol to the symbol list."""
@@ -415,11 +460,19 @@ class YahooSymbolUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # This would have been called while data for sensor was being parsed.
             # async_request_refresh has debouncing built into it, so multiple calls
             # to add_symbol will still resut in single refresh.
-            event.async_call_later(
+            unsub: Callable[[], None] | None = None
+
+            async def _request_refresh_later(_now) -> None:
+                if unsub is not None and unsub in self._refresh_later_unsubs:
+                    self._refresh_later_unsubs.remove(unsub)
+                await self.async_request_refresh()
+
+            unsub = event.async_call_later(
                 self.hass,
                 DELAY_ASYNC_REQUEST_REFRESH,
-                self._async_request_refresh_later,
+                _request_refresh_later,
             )
+            self._refresh_later_unsubs.append(unsub)
 
             LOGGER.info(
                 "Added %s and requested update in %d seconds",

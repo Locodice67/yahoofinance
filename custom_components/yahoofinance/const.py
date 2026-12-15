@@ -28,6 +28,7 @@ ATTR_DIVIDEND_YIELD: Final = "dividendYield"
 # Hass data
 HASS_DATA_CONFIG: Final = "config"
 HASS_DATA_COORDINATORS: Final = "coordinators"
+HASS_DATA_WEBSESSION: Final = "websession"
 
 # JSON data pieces
 DATA_CURRENCY_SYMBOL: Final = "currency"
@@ -64,6 +65,8 @@ CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT = "show_currency_symbol_as_unit"
 CONF_SHOW_OFF_MARKET_VALUES= "show_off_market_values"
 CONF_TARGET_CURRENCY: Final = "target_currency"
 CONF_NO_UNIT: Final = "no_unit"
+CONF_SYMBOL: Final = "symbol"
+CONF_SCAN_INTERVAL: Final = "scan_interval"
 
 DEFAULT_CONF_DECIMAL_PLACES: Final = 2
 
@@ -205,8 +208,10 @@ DOMAIN: Final = "yahoofinance"
 SERVICE_REFRESH: Final = "refresh_symbols"
 
 DEFAULT_SCAN_INTERVAL: Final = timedelta(hours=6)
+DEFAULT_SCAN_INTERVAL_SECONDS: Final = 3600
 MANUAL_SCAN_INTERVAL: Final = "manual"
 MINIMUM_SCAN_INTERVAL: Final = timedelta(seconds=30)
+MINIMUM_SCAN_INTERVAL_SECONDS: Final = 30
 
 CRUMB_RETRY_DELAY: Final = 15
 """Default duration for crumb re-try request."""

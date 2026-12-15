@@ -1,0 +1,98 @@
+{
+  "title": "Yahoo Finance",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yahoo Finance",
+        "description": "Saisir les symboles à suivre et les options globales de ce portefeuille.",
+        "data": {
+          "symbols": "Symboles",
+          "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
+          "target_currency": "Devise cible",
+          "decimal_places": "Décimales",
+          "show_trending_icon": "Afficher l'icône de tendance",
+          "show_currency_symbol_as_unit": "Afficher le symbole monétaire comme unité",
+          "include_fifty_day_values": "Inclure les valeurs sur 50 jours",
+          "include_post_values": "Inclure les valeurs d'après-clôture",
+          "include_pre_values": "Inclure les valeurs d'avant-clôture",
+          "include_two_hundred_day_values": "Inclure les valeurs sur 200 jours",
+          "include_fifty_two_week_values": "Inclure les valeurs sur 52 semaines",
+          "include_dividend_values": "Inclure les valeurs de dividendes",
+          "show_off_market_values": "Afficher les valeurs hors séance"
+        },
+        "data_description": {
+          "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
+          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 3600.",
+          "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
+          "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
+          "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
+          "show_currency_symbol_as_unit": "Utiliser le symbole monétaire (par exemple $) comme unité au lieu du code de devise.",
+          "include_fifty_day_values": "Ajouter les attributs de moyenne sur 50 jours au capteur.",
+          "include_post_values": "Ajouter les attributs d'après-clôture au capteur.",
+          "include_pre_values": "Ajouter les attributs d'avant-clôture au capteur.",
+          "include_two_hundred_day_values": "Ajouter les attributs de moyenne sur 200 jours au capteur.",
+          "include_fifty_two_week_values": "Ajouter les attributs de plus haut et plus bas sur 52 semaines au capteur.",
+          "include_dividend_values": "Ajouter les attributs de dividendes au capteur.",
+          "show_off_market_values": "Utiliser les prix d'avant- et d'après-clôture comme valeur principale du capteur lorsqu'ils sont disponibles."
+        }
+      }
+    },
+    "error": {
+      "duplicate_symbol": "Un symbole est en double dans cette entrée ou déjà configuré dans une autre entrée Yahoo Finance.",
+      "invalid_scan_interval": "L'intervalle de rafraîchissement doit être « manual » ou un nombre de secondes supérieur ou égal à 30.",
+      "invalid_symbols": "Saisir au moins un symbole valide, un par ligne.",
+      "invalid_decimal_places": "Le nombre de décimales doit être un entier supérieur ou égal à -1.",
+      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer."
+    },
+    "abort": {
+      "already_configured": "La configuration YAML a déjà été importée.",
+      "duplicate_symbol": "Un symbole YAML est déjà configuré dans une autre entrée Yahoo Finance.",
+      "invalid_config": "La configuration YAML est invalide et n'a pas pu être importée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Yahoo Finance",
+        "description": "Modifier les symboles et les options globales de ce portefeuille.",
+        "data": {
+          "symbols": "Symboles",
+          "scan_interval": "Intervalle de rafraîchissement (secondes ou « manual »)",
+          "target_currency": "Devise cible",
+          "decimal_places": "Décimales",
+          "show_trending_icon": "Afficher l'icône de tendance",
+          "show_currency_symbol_as_unit": "Afficher le symbole monétaire comme unité",
+          "include_fifty_day_values": "Inclure les valeurs sur 50 jours",
+          "include_post_values": "Inclure les valeurs d'après-clôture",
+          "include_pre_values": "Inclure les valeurs d'avant-clôture",
+          "include_two_hundred_day_values": "Inclure les valeurs sur 200 jours",
+          "include_fifty_two_week_values": "Inclure les valeurs sur 52 semaines",
+          "include_dividend_values": "Inclure les valeurs de dividendes",
+          "show_off_market_values": "Afficher les valeurs hors séance"
+        },
+        "data_description": {
+          "symbols": "Un symbole par ligne. Syntaxe avancée facultative : SYMBOLE;DEVISE_CIBLE;INTERVALLE_S;no_unit (par exemple AAPL;EUR;300;true).",
+          "scan_interval": "Intervalle de rafraîchissement en secondes (au moins 30) ou « manual » pour désactiver le rafraîchissement automatique. Défaut : 3600.",
+          "target_currency": "Devise facultative utilisée pour convertir les prix (par exemple EUR). Laisser vide pour conserver la devise d'origine.",
+          "decimal_places": "Nombre de décimales pour les valeurs numériques (défaut : 2, -1 désactive l'arrondi).",
+          "show_trending_icon": "Afficher une icône de tendance au lieu de l'icône liée à la devise.",
+          "show_currency_symbol_as_unit": "Utiliser le symbole monétaire (par exemple $) comme unité au lieu du code de devise.",
+          "include_fifty_day_values": "Ajouter les attributs de moyenne sur 50 jours au capteur.",
+          "include_post_values": "Ajouter les attributs d'après-clôture au capteur.",
+          "include_pre_values": "Ajouter les attributs d'avant-clôture au capteur.",
+          "include_two_hundred_day_values": "Ajouter les attributs de moyenne sur 200 jours au capteur.",
+          "include_fifty_two_week_values": "Ajouter les attributs de plus haut et plus bas sur 52 semaines au capteur.",
+          "include_dividend_values": "Ajouter les attributs de dividendes au capteur.",
+          "show_off_market_values": "Utiliser les prix d'avant- et d'après-clôture comme valeur principale du capteur lorsqu'ils sont disponibles."
+        }
+      }
+    },
+    "error": {
+      "duplicate_symbol": "Un symbole est en double dans cette entrée ou déjà configuré dans une autre entrée Yahoo Finance.",
+      "invalid_scan_interval": "L'intervalle de rafraîchissement doit être « manual » ou un nombre de secondes supérieur ou égal à 30.",
+      "invalid_symbols": "Saisir au moins un symbole valide, un par ligne.",
+      "invalid_decimal_places": "Le nombre de décimales doit être un entier supérieur ou égal à -1.",
+      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer."
+    }
+  }
+}

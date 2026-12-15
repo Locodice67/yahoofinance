@@ -1,11 +1,15 @@
 """Data classes for Yahoo finance component."""
 
-from dataclasses import dataclass
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import CONF_SCAN_INTERVAL
+from .const import CONF_NO_UNIT, CONF_SCAN_INTERVAL, CONF_TARGET_CURRENCY
 
-from .const import CONF_NO_UNIT, CONF_TARGET_CURRENCY
+if TYPE_CHECKING:
+    from .coordinator import YahooSymbolUpdateCoordinator
 
 
 class SymbolDefinition:
@@ -16,7 +20,7 @@ class SymbolDefinition:
     scan_interval: str | timedelta | None = None
     no_unit: bool = False
 
-    def __init__(self, symbol: str, **kwargs: any) -> None:
+    def __init__(self, symbol: str, **kwargs: Any) -> None:
         """Create a new symbol definition.
 
         ### Parameters
@@ -38,7 +42,7 @@ class SymbolDefinition:
             f"{self.symbol},{self.target_currency},{self.scan_interval},{self.no_unit}"
         )
 
-    def __eq__(self, other: any) -> bool:
+    def __eq__(self, other: Any) -> bool:
         """Return the comparison."""
         return (
             isinstance(other, SymbolDefinition)
@@ -53,6 +57,16 @@ class SymbolDefinition:
         return hash(
             (self.symbol, self.target_currency, self.scan_interval, self.no_unit)
         )
+
+
+@dataclass
+class YahooFinanceEntryRuntimeData:
+    """Runtime data for a Yahoo Finance config entry."""
+
+    config: dict
+    coordinators: dict[int | None, YahooSymbolUpdateCoordinator] = field(
+        default_factory=dict
+    )
 
 
 @dataclass

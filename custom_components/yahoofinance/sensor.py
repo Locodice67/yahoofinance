@@ -5,13 +5,14 @@ https://github.com/iprak/yahoofinance
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from homeassistant.components.sensor import (
     DOMAIN as SENSOR_DOMAIN,
     SensorEntity,
     SensorStateClass,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ATTRIBUTION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import async_generate_entity_id
@@ -21,6 +22,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import convert_to_float
+from .config_model import resolve_scan_interval
 from .const import (
     ATTR_CURRENCY_SYMBOL,
     ATTR_MARKET_STATE,
@@ -34,6 +36,7 @@ from .const import (
     CONF_SHOW_OFF_MARKET_VALUES,
     CONF_SHOW_TRENDING_ICON,
     CONF_SYMBOLS,
+    CONF_TARGET_CURRENCY,
     CURRENCY_CODES,
     DATA_CURRENCY_SYMBOL,
     DATA_FINANCIAL_CURRENCY,
@@ -48,8 +51,6 @@ from .const import (
     DEFAULT_CURRENCY,
     DEFAULT_NUMERIC_DATA_GROUP,
     DOMAIN,
-    HASS_DATA_CONFIG,
-    HASS_DATA_COORDINATORS,
     LOGGER,
     NUMERIC_DATA_GROUPS,
     PERCENTAGE_DATA_KEYS_NEEDING_MULTIPLICATION,
@@ -61,32 +62,50 @@ from .dataclasses import SymbolDefinition
 ENTITY_ID_FORMAT = SENSOR_DOMAIN + "." + DOMAIN + "_{}"
 
 
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the Yahoo Finance sensor platform from a config entry."""
+    runtime = entry.runtime_data
+    domain_config = runtime.config
+    coordinators = runtime.coordinators
+
+    sensors = []
+    symbols = []
+    for symbol_config in domain_config[CONF_SYMBOLS]:
+        symbol_definition = SymbolDefinition(**symbol_config)
+        scan_interval = resolve_scan_interval(
+            symbol_config, domain_config[CONF_SCAN_INTERVAL]
+        )
+        coordinator = coordinators[scan_interval]
+        sensors.append(
+            YahooFinanceSensor(
+                hass,
+                coordinator,
+                symbol_definition,
+                domain_config,
+                coordinators,
+            )
+        )
+        symbols.append(symbol_definition.symbol)
+
+    # Coordinators have already been refreshed during setup entry.
+    async_add_entities(sensors, update_before_add=False)
+    LOGGER.info("Entities added for %s", symbols)
+
+
 async def async_setup_platform(
     hass: HomeAssistant,
     config: ConfigType,
     async_add_entities: AddEntitiesCallback,
     discovery_info: DiscoveryInfoType | None = None,
 ):
-    """Set up the Yahoo Finance sensor platform."""
-
-    coordinators: dict[timedelta, YahooSymbolUpdateCoordinator] = hass.data[DOMAIN][
-        HASS_DATA_COORDINATORS
-    ]
-    domain_config = hass.data[DOMAIN][HASS_DATA_CONFIG]
-    symbol_definitions: list[SymbolDefinition] = domain_config[CONF_SYMBOLS]
-
-    # We don't know the currency of a symbol so can't added conversion symbols upfront
-
-    sensors = [
-        YahooFinanceSensor(
-            hass, coordinators[symbol.scan_interval], symbol, domain_config
-        )
-        for symbol in symbol_definitions
-    ]
-
-    # We have already invoked async_refresh on coordinator, so don't update_before_add
-    async_add_entities(sensors, update_before_add=False)
-    LOGGER.info("Entities added for %s", [item.symbol for item in symbol_definitions])
+    """Legacy YAML platform setup is no longer used."""
+    LOGGER.warning(
+        "Yahoo Finance YAML platform setup is no longer supported; use a config entry"
+    )
 
 
 class YahooFinanceSensor(CoordinatorEntity, SensorEntity):
@@ -113,6 +132,7 @@ class YahooFinanceSensor(CoordinatorEntity, SensorEntity):
         coordinator: YahooSymbolUpdateCoordinator,
         symbol_definition: SymbolDefinition,
         domain_config: dict,
+        coordinators: dict[int | None, YahooSymbolUpdateCoordinator] | None = None,
     ) -> None:
         """Initialize the YahooFinance entity."""
         super().__init__(coordinator)
@@ -128,9 +148,14 @@ class YahooFinanceSensor(CoordinatorEntity, SensorEntity):
         ]
         self._decimal_places = domain_config[CONF_DECIMAL_PLACES]
         self._previous_close = None
-        self._target_currency = symbol_definition.target_currency
+        self._target_currency = (
+            symbol_definition.target_currency
+            or domain_config.get(CONF_TARGET_CURRENCY)
+            or None
+        )
         self._no_unit = symbol_definition.no_unit
         self._show_off_market_values = domain_config[CONF_SHOW_OFF_MARKET_VALUES]
+        self._coordinators = coordinators or {}
 
         self._unique_id = symbol
         self.entity_id = async_generate_entity_id(ENTITY_ID_FORMAT, symbol, hass=hass)
@@ -266,18 +291,20 @@ class YahooFinanceSensor(CoordinatorEntity, SensorEntity):
         return round(value, self._decimal_places)
 
     def _find_symbol_data(self, symbol: str) -> any | None:
-        """Find data for the specified symbol in all coordinators."""
-        coordinators: dict[timedelta, YahooSymbolUpdateCoordinator] = self._hass.data[
-            DOMAIN
-        ][HASS_DATA_COORDINATORS]
-
-        if coordinators:
-            for coordinator in coordinators.values():
-                data = coordinator.data
-                if data is not None:
-                    symbol_data = data.get(symbol)
-                    if symbol_data is not None:
-                        return symbol_data
+        """Find data for the specified symbol in the entry coordinators."""
+        seen: set[int] = set()
+        for coordinator in (
+            self.coordinator,
+            *self._coordinators.values(),
+        ):
+            if id(coordinator) in seen:
+                continue
+            seen.add(id(coordinator))
+            data = getattr(coordinator, "data", None)
+            if data is not None:
+                symbol_data = data.get(symbol)
+                if symbol_data is not None:
+                    return symbol_data
 
         return None
 
