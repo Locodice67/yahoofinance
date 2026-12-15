@@ -1,5 +1,6 @@
 """Tests for Yahoo Finance component."""
 
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -44,14 +45,10 @@ YCC = "custom_components.yahoofinance.CrumbCoordinator"
 YACS = "custom_components.yahoofinance.async_create_clientsession"
 
 
-@pytest.fixture(autouse=True)
-def reset_crumb_coordinator():
-    """Reset the static crumb coordinator between tests."""
-    CrumbCoordinator._instance = None
-    CrumbCoordinator._reference_count = 0
-    yield
-    CrumbCoordinator._instance = None
-    CrumbCoordinator._reference_count = 0
+@asynccontextmanager
+async def async_reload_context(entry_id):
+    """Fake async-reload context manager for config entries."""
+    yield True
 
 
 def build_mock_coordinator():
@@ -128,6 +125,27 @@ async def test_setup_triggers_yaml_import_flow(hass: HomeAssistant) -> None:
     )
     assert hass.services.has_service(DOMAIN, SERVICE_REFRESH)
     assert hass.services.has_service(DOMAIN, SERVICE_RELOAD)
+
+
+async def test_setup_yaml_import_failure_is_logged_not_raised(
+    hass: HomeAssistant,
+) -> None:
+    """A failing YAML import task is logged and does not raise."""
+    import_data = {CONF_SYMBOLS: ["xyz"]}
+    with (
+        patch.object(
+            hass.config_entries.flow,
+            "async_init",
+            AsyncMock(side_effect=RuntimeError("boom")),
+        ),
+        patch("custom_components.yahoofinance.LOGGER") as mock_logger,
+    ):
+        assert await async_setup(hass, {DOMAIN: import_data}) is True
+        await hass.async_block_till_done()
+
+    mock_logger.exception.assert_called_once_with(
+        "YAML import failed for %s", DOMAIN
+    )
 
 
 async def test_services_registration_is_idempotent(hass: HomeAssistant) -> None:
@@ -318,10 +336,10 @@ async def test_unload_entry_shuts_down_coordinators_and_releases_crumb(
     assert CrumbCoordinator._reference_count == 0
 
 
-def test_yaml_schema_default_scan_interval_is_3600() -> None:
-    """YAML schema defaults scan_interval to 3600 seconds."""
+def test_yaml_schema_default_scan_interval_is_21600() -> None:
+    """YAML schema defaults scan_interval to 21600 seconds (6 hours)."""
     validated = CONFIG_SCHEMA({DOMAIN: {CONF_SYMBOLS: ["xyz"]}})
-    assert validated[DOMAIN][CONF_SCAN_INTERVAL] == timedelta(seconds=3600)
+    assert validated[DOMAIN][CONF_SCAN_INTERVAL] == timedelta(seconds=21600)
 
 
 async def test_crumb_reference_counting_preserves_singleton() -> None:
@@ -504,14 +522,16 @@ async def test_reload_service_reloads_all_entries(hass: HomeAssistant) -> None:
             hass.config_entries, "async_entries", return_value=[entry1, entry2]
         ),
         patch.object(
-            hass.config_entries, "async_reload", AsyncMock(return_value=True)
+            hass.config_entries,
+            "async_reload",
+            MagicMock(side_effect=async_reload_context),
         ) as mock_reload,
     ):
         await hass.services.async_call(DOMAIN, SERVICE_RELOAD, {}, blocking=True)
         await hass.async_block_till_done()
 
-    assert mock_reload.await_count == 2
-    assert {call.args[0] for call in mock_reload.await_args_list} == {
+    assert mock_reload.call_count == 2
+    assert {call.args[0] for call in mock_reload.call_args_list} == {
         "entry-1",
         "entry-2",
     }
@@ -521,11 +541,13 @@ async def test_async_reload_entry(hass: HomeAssistant) -> None:
     """async_reload_entry delegates to the config entries manager."""
     entry = SimpleNamespace(entry_id="entry-1")
     with patch.object(
-        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+        hass.config_entries,
+        "async_reload",
+        MagicMock(side_effect=async_reload_context),
     ) as mock_reload:
         await async_reload_entry(hass, entry)
 
-    mock_reload.assert_awaited_once_with("entry-1")
+    mock_reload.assert_called_once_with("entry-1")
 
 
 @pytest.mark.parametrize(
