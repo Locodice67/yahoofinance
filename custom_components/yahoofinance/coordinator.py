@@ -82,6 +82,8 @@ class CrumbCoordinator:
             instance = CrumbCoordinator(hass, websession)
             CrumbCoordinator._instance = instance
             CrumbCoordinator._reference_count = 0
+        else:
+            instance.update_websession(websession)
         return instance
 
     @classmethod
@@ -107,6 +109,14 @@ class CrumbCoordinator:
     def reset(self) -> None:
         """Reset crumb and cookies."""
         self.crumb = self.cookies = None
+
+    def update_websession(self, websession: aiohttp.ClientSession) -> None:
+        """Update the session, resetting crumb state if the session changed."""
+        previous = self._websession
+        if previous is websession and getattr(previous, "closed", False) is not True:
+            return
+        self._websession = websession
+        self.reset()
 
     async def try_get_crumb_cookies(self) -> str | None:
         """Try to get crumb and cookies for data requests."""

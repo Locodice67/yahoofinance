@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.yahoofinance import (
     CONFIG_SCHEMA,
+    _get_shared_websession,
     async_reload_entry,
     async_setup,
     async_setup_entry,
@@ -22,7 +23,9 @@ from custom_components.yahoofinance.const import (
     CONF_SYMBOLS,
     CONF_TARGET_CURRENCY,
     DOMAIN,
+    HASS_DATA_WEBSESSION,
     MANUAL_SCAN_INTERVAL,
+    MAX_LINE_SIZE,
     MINIMUM_SCAN_INTERVAL,
     SERVICE_REFRESH,
 )
@@ -32,7 +35,7 @@ from custom_components.yahoofinance.dataclasses import (
     YahooFinanceEntryRuntimeData,
 )
 from homeassistant.config_entries import SOURCE_IMPORT
-from homeassistant.const import SERVICE_RELOAD
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, SERVICE_RELOAD
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.setup import async_setup_component
@@ -467,6 +470,53 @@ async def test_shared_websession_reused_and_not_closed_on_unload(
     assert CrumbCoordinator._reference_count == 1
     session.close.assert_not_called()
     assert entry2.runtime_data is not None
+
+
+def test_shared_websession_recreated_when_closed(hass: HomeAssistant) -> None:
+    """A closed shared session is replaced and stored in hass.data."""
+    old_session = MagicMock()
+    old_session.closed = True
+    hass.data.setdefault(DOMAIN, {})[HASS_DATA_WEBSESSION] = old_session
+    new_session = MagicMock()
+    new_session.closed = False
+
+    with patch(YACS, MagicMock(return_value=new_session)) as mock_session:
+        assert _get_shared_websession(hass) is new_session
+
+    mock_session.assert_called_once_with(
+        hass,
+        auto_cleanup=False,
+        max_field_size=MAX_LINE_SIZE,
+        max_line_size=MAX_LINE_SIZE,
+    )
+    assert hass.data[DOMAIN][HASS_DATA_WEBSESSION] is new_session
+
+
+async def test_shared_websession_closed_on_home_assistant_stop(
+    hass: HomeAssistant,
+) -> None:
+    """The shared session is closed only when Home Assistant stops."""
+    session = MagicMock()
+    session.closed = False
+    session.close = AsyncMock()
+    listener = None
+
+    def capture_listener(event, callback):
+        nonlocal listener
+        assert event == EVENT_HOMEASSISTANT_STOP
+        listener = callback
+
+    with (
+        patch(YACS, MagicMock(return_value=session)),
+        patch.object(
+            hass.bus, "async_listen_once", side_effect=capture_listener
+        ),
+    ):
+        assert _get_shared_websession(hass) is session
+
+    assert listener is not None
+    await listener(None)
+    session.close.assert_awaited_once()
 
 
 async def test_refresh_symbols_service_refreshes_all_entries(

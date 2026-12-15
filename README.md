@@ -12,7 +12,7 @@ Note: ```This integration will mostly only work in US mainland. Data privacy req
 
 ## Fork français (Locodice67/yahoofinance)
 
-Ce dépôt est un fork de [iprak/yahoofinance](https://github.com/iprak/yahoofinance) (base v1.5.5, version du fork : **1.6.2**) ajoutant une configuration complète par l'interface Home Assistant et une traduction française :
+Ce dépôt est un fork de [iprak/yahoofinance](https://github.com/iprak/yahoofinance) (base v1.5.5, version du fork : **1.6.3**) ajoutant une configuration complète par l'interface Home Assistant et une traduction française :
 
 - **Config flow + options flow** : ajout et modification des symboles et des réglages globaux depuis l'UI, sans éditer `configuration.yaml`.
 - **Recherche UI** : recherche d'un titre, d'un indice ou d'un marché par nom, symbole ou alias (par exemple `Ama`, `CAC 40`, `Japon`) directement dans les formulaires de configuration et d'options.

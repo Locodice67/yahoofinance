@@ -12,7 +12,12 @@ import inspect
 import voluptuous as vol
 
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
-from homeassistant.const import CONF_SCAN_INTERVAL, SERVICE_RELOAD, Platform
+from homeassistant.const import (
+    CONF_SCAN_INTERVAL,
+    EVENT_HOMEASSISTANT_STOP,
+    SERVICE_RELOAD,
+    Platform,
+)
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
@@ -257,12 +262,23 @@ def _get_shared_websession(hass: HomeAssistant):
     """Return the HTTP session shared by all entries for this hass instance."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     websession = domain_data.get(HASS_DATA_WEBSESSION)
-    if websession is None:
+    if websession is None or getattr(websession, "closed", False) is True:
+        # The session is shared across config entry reloads and is closed only
+        # when Home Assistant stops.
         # Testing showed that the response header for initial request can go up to 40KB
         websession = async_create_clientsession(
-            hass, max_field_size=MAX_LINE_SIZE, max_line_size=MAX_LINE_SIZE
+            hass,
+            auto_cleanup=False,
+            max_field_size=MAX_LINE_SIZE,
+            max_line_size=MAX_LINE_SIZE,
         )
         domain_data[HASS_DATA_WEBSESSION] = websession
+
+        async def _close_websession(_event) -> None:
+            if getattr(websession, "closed", False) is not True:
+                await websession.close()
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _close_websession)
         LOGGER.debug("Created shared Yahoo Finance HTTP session")
     return websession
 

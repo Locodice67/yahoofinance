@@ -3,7 +3,7 @@
 import asyncio
 from http import HTTPStatus
 import random
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import aiohttp
 import pytest
@@ -286,6 +286,60 @@ def test_crumbcoordinator_ctor(hass: HomeAssistant) -> None:
     instance = CrumbCoordinator(hass, SESSION)
     assert instance.cookies is None
     assert instance.crumb is None
+
+
+def test_crumb_coordinator_replaces_closed_session(hass: HomeAssistant) -> None:
+    """A closed session is replaced and crumb/cookies are reset."""
+    old_session = MagicMock()
+    old_session.closed = True
+    new_session = MagicMock()
+    new_session.closed = False
+
+    instance = CrumbCoordinator.acquire(hass, old_session)
+    instance.crumb = TEST_CRUMB
+    instance.cookies = "cookies"
+
+    updated = CrumbCoordinator.acquire(hass, new_session)
+    assert updated is instance
+    assert updated._websession is new_session
+    assert updated.crumb is None
+    assert updated.cookies is None
+
+
+def test_crumb_coordinator_resets_on_different_session(hass: HomeAssistant) -> None:
+    """A different open session also resets crumb/cookies."""
+    old_session = MagicMock()
+    old_session.closed = False
+    new_session = MagicMock()
+    new_session.closed = False
+
+    instance = CrumbCoordinator.acquire(hass, old_session)
+    instance.crumb = TEST_CRUMB
+    instance.cookies = "cookies"
+
+    updated = CrumbCoordinator.acquire(hass, new_session)
+    assert updated is instance
+    assert updated._websession is new_session
+    assert updated.crumb is None
+    assert updated.cookies is None
+
+
+def test_crumb_coordinator_preserves_crumb_with_open_session(
+    hass: HomeAssistant,
+) -> None:
+    """The same open session keeps the existing crumb and cookies."""
+    session = MagicMock()
+    session.closed = False
+
+    instance = CrumbCoordinator.acquire(hass, session)
+    instance.crumb = TEST_CRUMB
+    instance.cookies = "cookies"
+
+    same = CrumbCoordinator.acquire(hass, session)
+    assert same is instance
+    assert same._websession is session
+    assert same.crumb == TEST_CRUMB
+    assert same.cookies == "cookies"
 
 
 def test_crumbcoordinator_reset(hass: HomeAssistant) -> None:
