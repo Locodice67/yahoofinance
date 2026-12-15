@@ -4,6 +4,36 @@
     "step": {
       "user": {
         "title": "Yahoo Finance",
+        "description": "Choisir comment ajouter les symboles à ce portefeuille.",
+        "menu_options": {
+          "search": "Rechercher un titre ou un marché",
+          "manual": "Saisie manuelle et options"
+        }
+      },
+      "search": {
+        "title": "Recherche Yahoo Finance",
+        "description": "Rechercher un titre, un indice ou un marché par nom ou symbole (par exemple Ama, CAC 40 ou Japon).",
+        "data": {
+          "query": "Terme de recherche"
+        },
+        "data_description": {
+          "query": "Saisir un nom d'entreprise, un symbole, un indice ou un nom de marché. Les alias courants tels que Japon, Paris, Allemagne, USA ou Chine sont résolus automatiquement."
+        }
+      },
+      "search_results": {
+        "title": "Résultats de recherche",
+        "description": "Sélectionner un ou plusieurs résultats à ajouter, ou relancer une recherche.",
+        "data": {
+          "selection": "Résultats",
+          "search_again": "Rechercher à nouveau"
+        },
+        "data_description": {
+          "selection": "Sélectionner les titres, indices ou marchés à ajouter au portefeuille.",
+          "search_again": "Revenir au formulaire de recherche pour effectuer une autre recherche. Les résultats déjà sélectionnés sont conservés."
+        }
+      },
+      "manual": {
+        "title": "Yahoo Finance",
         "description": "Saisir les symboles à suivre et les options globales de ce portefeuille.",
         "data": {
           "symbols": "Symboles",
@@ -42,7 +72,9 @@
       "invalid_scan_interval": "L'intervalle de rafraîchissement doit être « manual » ou un nombre de secondes supérieur ou égal à 30.",
       "invalid_symbols": "Saisir au moins un symbole valide, un par ligne.",
       "invalid_decimal_places": "Le nombre de décimales doit être un entier supérieur ou égal à -1.",
-      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer."
+      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer.",
+      "search_failed": "La recherche Yahoo Finance a échoué. Vérifier la connexion réseau et réessayer.",
+      "no_results": "Aucun résultat trouvé. Essayer un autre nom, un symbole ou un alias de marché."
     },
     "abort": {
       "already_configured": "La configuration YAML a déjà été importée.",
@@ -53,6 +85,14 @@
   "options": {
     "step": {
       "init": {
+        "title": "Options Yahoo Finance",
+        "description": "Modifier les réglages, ou rechercher et ajouter des titres ou des marchés.",
+        "menu_options": {
+          "settings": "Modifier les réglages et symboles",
+          "search": "Rechercher et ajouter des titres ou marchés"
+        }
+      },
+      "settings": {
         "title": "Options Yahoo Finance",
         "description": "Modifier les symboles et les options globales de ce portefeuille.",
         "data": {
@@ -85,6 +125,28 @@
           "include_dividend_values": "Ajouter les attributs de dividendes au capteur.",
           "show_off_market_values": "Utiliser les prix d'avant- et d'après-clôture comme valeur principale du capteur lorsqu'ils sont disponibles."
         }
+      },
+      "search": {
+        "title": "Recherche Yahoo Finance",
+        "description": "Rechercher un titre, un indice ou un marché par nom ou symbole (par exemple Ama, CAC 40 ou Japon).",
+        "data": {
+          "query": "Terme de recherche"
+        },
+        "data_description": {
+          "query": "Saisir un nom d'entreprise, un symbole, un indice ou un nom de marché. Les alias courants tels que Japon, Paris, Allemagne, USA ou Chine sont résolus automatiquement."
+        }
+      },
+      "search_results": {
+        "title": "Résultats de recherche",
+        "description": "Sélectionner un ou plusieurs résultats à ajouter, ou relancer une recherche.",
+        "data": {
+          "selection": "Résultats",
+          "search_again": "Rechercher à nouveau"
+        },
+        "data_description": {
+          "selection": "Sélectionner les titres, indices ou marchés à ajouter au portefeuille.",
+          "search_again": "Revenir au formulaire de recherche pour effectuer une autre recherche. Les résultats déjà sélectionnés sont conservés."
+        }
       }
     },
     "error": {
@@ -92,7 +154,9 @@
       "invalid_scan_interval": "L'intervalle de rafraîchissement doit être « manual » ou un nombre de secondes supérieur ou égal à 30.",
       "invalid_symbols": "Saisir au moins un symbole valide, un par ligne.",
       "invalid_decimal_places": "Le nombre de décimales doit être un entier supérieur ou égal à -1.",
-      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer."
+      "invalid_config": "La configuration est invalide. Vérifier les valeurs et réessayer.",
+      "search_failed": "La recherche Yahoo Finance a échoué. Vérifier la connexion réseau et réessayer.",
+      "no_results": "Aucun résultat trouvé. Essayer un autre nom, un symbole ou un alias de marché."
     }
   }
 }
