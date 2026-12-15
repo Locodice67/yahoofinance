@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.yahoofinance.config_model import (
+    BOOLEAN_OPTIONS,
     format_symbols_text,
     merged_entry_config,
     normalize_config,
@@ -14,14 +15,8 @@ from custom_components.yahoofinance.config_model import (
 from custom_components.yahoofinance.const import (
     CONF_DECIMAL_PLACES,
     CONF_INCLUDE_DIVIDEND_VALUES,
-    CONF_INCLUDE_FIFTY_DAY_VALUES,
-    CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES,
-    CONF_INCLUDE_POST_VALUES,
-    CONF_INCLUDE_PRE_VALUES,
-    CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
     CONF_NO_UNIT,
     CONF_SCAN_INTERVAL,
-    CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
     CONF_SHOW_OFF_MARKET_VALUES,
     CONF_SHOW_TRENDING_ICON,
     CONF_SYMBOL,
@@ -30,18 +25,6 @@ from custom_components.yahoofinance.const import (
     DEFAULT_CONF_DECIMAL_PLACES,
     DEFAULT_SCAN_INTERVAL_SECONDS,
     MANUAL_SCAN_INTERVAL,
-)
-
-BOOLEAN_OPTIONS = (
-    CONF_SHOW_TRENDING_ICON,
-    CONF_SHOW_CURRENCY_SYMBOL_AS_UNIT,
-    CONF_INCLUDE_FIFTY_DAY_VALUES,
-    CONF_INCLUDE_POST_VALUES,
-    CONF_INCLUDE_PRE_VALUES,
-    CONF_INCLUDE_TWO_HUNDRED_DAY_VALUES,
-    CONF_INCLUDE_FIFTY_TWO_WEEK_VALUES,
-    CONF_INCLUDE_DIVIDEND_VALUES,
-    CONF_SHOW_OFF_MARKET_VALUES,
 )
 
 
@@ -164,7 +147,10 @@ def test_normalize_config_global_options() -> None:
     ]
 
 
-@pytest.mark.parametrize("interval", [10, "10", -30, "invalid", 30.5])
+@pytest.mark.parametrize(
+    "interval",
+    [10, "10", -30, "invalid", 30.5, float("nan"), float("inf"), float("-inf")],
+)
 def test_normalize_config_invalid_scan_interval(interval) -> None:
     """Invalid global scan intervals raise ValueError."""
     with pytest.raises(ValueError):

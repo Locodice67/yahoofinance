@@ -9,13 +9,13 @@ import aiohttp
 import pytest
 
 from custom_components.yahoofinance import (
-    DEFAULT_SCAN_INTERVAL,
     YahooSymbolUpdateCoordinator,
     coordinator,
 )
 from custom_components.yahoofinance.const import (
     BASE,
     DATA_REGULAR_MARKET_PRICE,
+    DEFAULT_SCAN_INTERVAL,
     MANUAL_SCAN_INTERVAL,
 )
 from custom_components.yahoofinance.coordinator import CrumbCoordinator
